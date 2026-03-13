@@ -22,7 +22,7 @@ public class Main {
 
         int groups = 9, capacity = 200, iteration = 1000;
         Individual best = null;
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < 50; i++) {
             Individual individual = evolute(dataPoints, groups, capacity, iteration);
             if (best == null || best.getFitness() < individual.getFitness()) {
                 best = individual;
@@ -44,6 +44,9 @@ public class Main {
     }
 
     public static String formatResult(DataPoint[] data, int groups, int[] grouping) {
+        if (data.length == 0) {
+            return "No Data Involved";
+        }
         List<List<DataPoint>> groupList = new ArrayList<>();
         for (int i = 0; i < groups; i++) {
             groupList.add(new ArrayList<>());
@@ -56,22 +59,20 @@ public class Main {
                 .comparingInt((List<DataPoint> list) -> list.size())
                 .reversed()
                 .thenComparingInt(list -> list.getFirst().number()));
-        return  "----------------------------------------Number Groupings----------------------------------------\n" +
-                getSingleDataList(groupList, DataPoint::number, Integer.class) +
-                "----------------------------------------Data 1 Groupings----------------------------------------\n" +
-                getSingleDataList(groupList, point -> point.data()[0]) +
-                "----------------------------------------Data 2 Groupings----------------------------------------\n" +
-                getSingleDataList(groupList, point -> point.data()[1]) +
-                "----------------------------------------Data 3 Groupings----------------------------------------\n" +
-                getSingleDataList(groupList, point -> point.data()[2]) +
-                "----------------------------------------Data 4 Groupings----------------------------------------\n" +
-                getSingleDataList(groupList, point -> point.data()[3]) +
-                "----------------------------------------Data 5 Groupings----------------------------------------\n" +
-                getSingleDataList(groupList, point -> point.data()[4]) +
-                "----------------------------------------Data 6 Groupings----------------------------------------\n" +
-                getSingleDataList(groupList, point -> point.data()[5]) +
-                "----------------------------------------Gender Groupings----------------------------------------\n" +
-                getSingleDataList(groupList, DataPoint::gender, DataPoint.Gender.class);
+        StringBuilder stringBuilder = new StringBuilder();
+        stringBuilder.append("----------------------------------------Number Groupings----------------------------------------\n")
+                .append(getSingleDataList(groupList, DataPoint::number, Integer.class));
+        for (int i = 0; i < data[0].data().length; i++) {
+            int finalI = i;
+            stringBuilder
+                    .append("----------------------------------------Data ")
+                    .append(1 + i)
+                    .append(" Groupings----------------------------------------\n")
+                    .append(getSingleDataList(groupList, point -> point.data()[finalI]));
+        }
+        stringBuilder.append("----------------------------------------Gender Groupings----------------------------------------\n")
+                .append(getSingleDataList(groupList, DataPoint::gender, DataPoint.Gender.class));
+        return stringBuilder.toString();
     }
 
     private static String getSingleDataList(List<List<DataPoint>> data,
