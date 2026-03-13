@@ -2,39 +2,61 @@ package io.github.rikkakawaii0612.gva;
 
 import java.util.*;
 
+/**
+ * 个体。
+ *
+ * @see DataPoint
+ * @see Population
+ */
 public class Individual {
     private static final Random RANDOM = new Random();
 
-    /*
-     * The data1 points, which is invariable, including several aspects
+    /**
+     * 数据点集。
      */
     private final DataPoint[] data;
 
-    /*
-     * Grouping. We record the index of group that the data1 point belongs to
+    /**
+     * 小组个数与分组情况（即个体的“基因”）。
+     * 在这里，“基因”按顺序记录每个数据点被分到的小组序号。
      */
     private final int groups;
     private final int[] grouping;
 
-    /*
-     * Fitness calculation, only performed when grouping changed
+    /**
+     * 个体适应度，由“基因”决定。适应度会在尝试获取时计算，
+     * 随后只有在基因突变时（dirty被设为true）才会重新计算。
      */
     private double fitness = Double.NaN;
     private boolean dirty = true;
 
+    /**
+     * 个体的构造函数。
+     *
+     * @param data 数据点集
+     * @param groups 小组个数
+     * @param grouping 分组情况，即“基因”
+     */
     public Individual(DataPoint[] data, int groups, int[] grouping) {
         this.data = data;
         this.groups = groups;
         this.grouping = grouping;
     }
 
-    // Fitness is only calculated when dirty
+    /**
+     * 获取个体适应度。只有在基因突变时（dirty被设为true）才会重新计算。
+     *
+     * @return 个体适应度
+     */
     public double getFitness() {
         if (!this.dirty) {
             return this.fitness;
         }
         this.dirty = false;
         double d = this.getVariance();
+        if (!Double.isFinite(d)) {
+            return this.fitness = 0.0D;
+        }
         final int[] sizes = new int[this.groups];
         for (int i = 0; i < this.data.length; i++) {
             sizes[this.grouping[i]]++;
@@ -47,7 +69,11 @@ public class Individual {
         for (int i = 0; i < this.data.length; i++) {
             Map<DataPoint.Gender, Integer> map = genderMaps.get(this.grouping[i]);
             DataPoint.Gender gender = this.data[i].gender();
-            map.put(gender, 1 + map.getOrDefault(gender, 0));
+            if (!map.containsKey(gender)) {
+                map.put(gender, 1);
+            } else {
+                map.put(gender, 1 + map.get(gender));
+            }
         }
         final int idealGroupSize = this.data.length / this.groups;
         for (int i = 0; i < this.groups; i++) {
@@ -55,8 +81,8 @@ public class Individual {
                 d += 1.0D;
             }
             Map<DataPoint.Gender, Integer> map = genderMaps.get(i);
-            int m = map.getOrDefault(DataPoint.Gender.MALE, 0);
-            if (m == 0 || map.getOrDefault(DataPoint.Gender.MALE, 0) == 0) {
+            int m = map.get(DataPoint.Gender.MALE), n = map.get(DataPoint.Gender.FEMALE);
+            if (m <= 1 || n <= 1) {
                 d += 1.0D;
             } else if (sizes[i] % 2 == 0 && m % 2 != 0) {
                 d += 1.0D;

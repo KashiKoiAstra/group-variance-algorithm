@@ -3,10 +3,50 @@ package io.github.rikkakawaii0612.gva;
 import java.util.*;
 import java.util.function.Function;
 
+/**
+ * 该程序的主类。该程序用于探究在给定成绩数据下，如何分组才能使得分组合理。
+ * 程序采用遗传算法，即以一种分组情况为一个个体，通过适应度与自然选择机制，
+ * 模拟种群的进化，并从中选出最优解。
+ *
+ * <p>我们从Excel表格中导入数据，并形成数据点（Data Point）。一个数据点由
+ * 一个对应编号、学生性别和各科成绩组成。我们的分组综合考虑各科成绩与性别分配，
+ * 并尝试使最终分配结果尽可能均匀、合理。
+ *
+ * @see DataPoint
+ * @see Individual
+ * @see Population
+ *
+ * @author RikkaKawaii0612
+ */
 public class Main {
+
+    /**
+     * 表格文件路径、数据点个数（学生人数）和小组个数。
+     */
+    private static final String EXCEL_PATH = "C:\\Users\\Administrator\\Desktop\\app\\data.xlsx";
+    private static final int DATA_COUNT = 58;
+    private static final int GROUPS = 9;
+
+    /**
+     * 算法参数。种群容量（Capacity）表示每一代种群的个体数量，
+     * 迭代次数（Iteration）表示种群迭代的代数，
+     * 尝试次数（Tries）表示种群进化的模拟次数。
+     *
+     * <p>这些参数应当合理选择，以在算法耗时与解的最优度之间寻求平衡。
+     */
+    private static final int CAPACITY = 200;
+    private static final int ITERATION = 1000;
+    private static final int TRIES = 50;
+
+    /**
+     * 程序主方法。
+     */
     static void main() {
-        DataPoint[] dataPoints = new DataPoint[58];
-        ExcelUtil.readExcel("C:\\Users\\Administrator\\Desktop\\app\\data.xlsx",
+        // 数据点的导入，使用数组存储
+        // 表格第一列为学生编号，第二列为性别，往后若干列为单科成绩，这里包含六科
+        // TODO: 总分的考量
+        DataPoint[] dataPoints = new DataPoint[DATA_COUNT];
+        ExcelUtil.readExcel(EXCEL_PATH,
                 row -> dataPoints[row.getRowNum()] = new DataPoint(
                         (int) row.getCell(0).getNumericCellValue(),
                         new double[]{
@@ -18,22 +58,33 @@ public class Main {
                                 row.getCell(8).getNumericCellValue()
                         },
                         "男".equals(row.getCell(2).getStringCellValue()) ? DataPoint.Gender.MALE : DataPoint.Gender.FEMALE),
-                0, 57);
+                0, DATA_COUNT - 1);
 
-        int groups = 9, capacity = 200, iteration = 1000;
+        // 从多次种群进化模拟中寻求最优解
         Individual best = null;
-        for (int i = 0; i < 50; i++) {
-            Individual individual = evolute(dataPoints, groups, capacity, iteration);
+        for (int i = 0; i < TRIES; i++) {
+            Individual individual = evolute(dataPoints, GROUPS, CAPACITY, ITERATION);
             if (best == null || best.getFitness() < individual.getFitness()) {
                 best = individual;
             }
         }
+
+        // 程序输出
         System.out.println("Total Variance: " + best.getVariance());
         System.out.println("Fitness: " + best.getFitness());
         System.out.println("Result: ");
-        System.out.println(formatResult(dataPoints, groups, best.getGrouping()));
+        System.out.println(formatResult(dataPoints, GROUPS, best.getGrouping()));
     }
 
+    /**
+     * 模拟一次种群进化，选出最佳个体。
+     *
+     * @param data 数据点集
+     * @param groups 小组个数
+     * @param capacity 种群容量，影响多样性
+     * @param iteration 迭代次数，越高则得到更优解的可能性越高
+     * @return 本次种群进化模拟最终的最优个体
+     */
     public static Individual evolute(DataPoint[] data, int groups, int capacity, int iteration) {
         Population population = new Population(data, groups, capacity);
         population.initialize(capacity);
@@ -43,10 +94,22 @@ public class Main {
         return population.getBest();
     }
 
+    /**
+     * 将最终分组情况整理。
+     *
+     * @param data 数据点集
+     * @param groups 小组个数
+     * @param grouping 分组情况，长度与数据点个数相同，
+     *                 表示各个数据点所属的组的编号
+     * @return 整理后的文本
+     */
     public static String formatResult(DataPoint[] data, int groups, int[] grouping) {
+        // 无数据特别处理，防止意外情况，虽然一般不会发生
         if (data.length == 0) {
             return "No Data Involved";
         }
+
+        // 转化为更方便读取的小组列表
         List<List<DataPoint>> groupList = new ArrayList<>();
         for (int i = 0; i < groups; i++) {
             groupList.add(new ArrayList<>());
@@ -54,14 +117,22 @@ public class Main {
         for (int i = 0; i < grouping.length; i++) {
             groupList.get(grouping[i]).add(data[i]);
         }
+
+        // 小组排序，人数偏多的小组排在前面，并按照学号排列小组
         groupList.forEach(list -> list.sort(Comparator.comparingInt(DataPoint::number)));
         groupList.sort(Comparator
                 .comparingInt((List<DataPoint> list) -> list.size())
                 .reversed()
                 .thenComparingInt(list -> list.getFirst().number()));
+
+        // 组合各个方面数据的结果文本
         StringBuilder stringBuilder = new StringBuilder();
+
+        // 学号分组，即最终的学生分组结果
         stringBuilder.append("----------------------------------------Number Groupings----------------------------------------\n")
                 .append(getSingleDataList(groupList, DataPoint::number, Integer.class));
+
+        // 学生的单科成绩分组情况，包含各小组平均分和小组之间的方差
         for (int i = 0; i < data[0].data().length; i++) {
             int finalI = i;
             stringBuilder
@@ -70,16 +141,30 @@ public class Main {
                     .append(" Groupings----------------------------------------\n")
                     .append(getSingleDataList(groupList, point -> point.data()[finalI]));
         }
+
+        // 学生的性别分组情况，以观察男女分配
         stringBuilder.append("----------------------------------------Gender Groupings----------------------------------------\n")
                 .append(getSingleDataList(groupList, DataPoint::gender, DataPoint.Gender.class));
+
         return stringBuilder.toString();
     }
 
+    /**
+     * 给需要求平均值的数据用的
+     */
     private static String getSingleDataList(List<List<DataPoint>> data,
                                             Function<DataPoint, Double> target) {
         return getSingleDataList(data, target, Double.class);
     }
 
+    /**
+     * 整理单一方面数据的结果并转化为文本。
+     *
+     * @param data 分组后的数据点集
+     * @param target 数据点结果读取器
+     * @param clazz 我也不好写这东西了反正就是求平均值要用到
+     * @return 整理后的结果文本
+     */
     private static <T> String getSingleDataList(List<List<DataPoint>> data,
                                                 Function<DataPoint, T> target,
                                                 Class<T> clazz) {
@@ -87,6 +172,8 @@ public class Main {
         final int len = data.size();
         final double[] averages = new double[len];
         final boolean avg = clazz == Double.class;
+
+        // 循环输出每一个小组的数据
         for (int i = 0; i < len; i++) {
             final List<DataPoint> list = data.get(i);
             stringBuilder.append(1 + i).append(": [");
@@ -97,12 +184,15 @@ public class Main {
                 stringBuilder.append(target.apply(list.get(j)));
             }
             stringBuilder.append("]");
+
+            // 求各组平均值并输出
             if (avg) {
                 stringBuilder.append(" avg. ").append(averages[i] = list.stream().map(target).mapToDouble(value -> (double) value).sum() / list.size());
             }
             stringBuilder.append("\n");
         }
         if (avg) {
+            // 额外输出各组平均值的平均值，以及方差
             final double totalAverage = Arrays.stream(averages).sum() / len;
             double variance = 0.0D;
             for (double average : averages) {
