@@ -23,7 +23,7 @@ public class Main {
     /**
      * 表格文件路径、数据点个数（学生人数）和小组个数。
      */
-    private static final String EXCEL_PATH = "C:\\Users\\Administrator\\Desktop\\app\\data.xlsx";
+    private static final String EXCEL_PATH = "C:\\Users\\Administrator\\Documents\\data.xlsx";
     private static final int DATA_COUNT = 58;
     private static final int GROUPS = 9;
 
@@ -36,7 +36,7 @@ public class Main {
      */
     private static final int CAPACITY = 200;
     private static final int ITERATION = 1000;
-    private static final int TRIES = 50;
+    private static final int TRIES = 10;
 
     /**
      * 程序主方法。
@@ -44,7 +44,7 @@ public class Main {
     static void main() {
         // 数据点的导入，使用数组存储
         // 表格第一列为学生编号，第二列为性别，往后若干列为单科成绩，这里包含六科
-        // TODO: 总分的考量
+        // TODO: 各科及总分权重
         DataPoint[] dataPoints = new DataPoint[DATA_COUNT];
         ExcelUtil.readExcel(EXCEL_PATH,
                 row -> dataPoints[row.getRowNum()] = new DataPoint(
@@ -60,6 +60,15 @@ public class Main {
                         "男".equals(row.getCell(2).getStringCellValue()) ? DataPoint.Gender.MALE : DataPoint.Gender.FEMALE),
                 0, DATA_COUNT - 1);
 
+        // 程序输出
+        System.out.println("Grouping Algorithm by RikkaKawaii0612.");
+        System.out.println("Data Count: " + DATA_COUNT + "; Group Count: " + GROUPS);
+        System.out.println("Capacity: " + CAPACITY + "; Iteration: " + ITERATION + "; Tries: " + TRIES);
+        System.out.println();
+
+        // 计时开始
+        long l = System.nanoTime();
+
         // 从多次种群进化模拟中寻求最优解
         Individual best = null;
         for (int i = 0; i < TRIES; i++) {
@@ -69,10 +78,15 @@ public class Main {
             }
         }
 
+        // 计时结束
+        long m = System.nanoTime();
+
         // 程序输出
+        System.out.println("Calculation Finished.");
+        System.out.println("Time used: " + String.format("%.4f", (m - l) / 1.0E9D) + "s");
         System.out.println("Total Variance: " + best.getVariance());
         System.out.println("Fitness: " + best.getFitness());
-        System.out.println("Result: ");
+        System.out.println();
         System.out.println(formatResult(dataPoints, GROUPS, best.getGrouping()));
     }
 
@@ -132,6 +146,14 @@ public class Main {
         stringBuilder.append("----------------------------------------Number Groupings----------------------------------------\n")
                 .append(getSingleDataList(groupList, DataPoint::number, Integer.class));
 
+        // 学生的性别分组情况，以观察男女分配
+        stringBuilder.append("----------------------------------------Gender Groupings----------------------------------------\n")
+                .append(getSingleDataList(groupList, DataPoint::gender, DataPoint.Gender.class));
+
+        // 学生的总分成绩分组情况，包含各小组平均分和小组之间的方差
+        stringBuilder.append("----------------------------------------Totals Groupings----------------------------------------\n")
+                .append(getSingleDataList(groupList, point -> Arrays.stream(point.data()).sum()));
+
         // 学生的单科成绩分组情况，包含各小组平均分和小组之间的方差
         for (int i = 0; i < data[0].data().length; i++) {
             int finalI = i;
@@ -141,10 +163,6 @@ public class Main {
                     .append(" Groupings----------------------------------------\n")
                     .append(getSingleDataList(groupList, point -> point.data()[finalI]));
         }
-
-        // 学生的性别分组情况，以观察男女分配
-        stringBuilder.append("----------------------------------------Gender Groupings----------------------------------------\n")
-                .append(getSingleDataList(groupList, DataPoint::gender, DataPoint.Gender.class));
 
         return stringBuilder.toString();
     }
@@ -187,19 +205,22 @@ public class Main {
 
             // 求各组平均值并输出
             if (avg) {
-                stringBuilder.append(" avg. ").append(averages[i] = list.stream().map(target).mapToDouble(value -> (double) value).sum() / list.size());
+                int lineLen = stringBuilder.length() - stringBuilder.lastIndexOf("\n");
+                stringBuilder.append(".".repeat(74 - lineLen)).append(" avg. ").append(averages[i] = list.stream().map(target).mapToDouble(value -> (double) value).sum() / list.size());
             }
             stringBuilder.append("\n");
         }
         if (avg) {
-            // 额外输出各组平均值的平均值，以及方差
+            // 额外输出各组平均数据的平均值、最值和方差
             final double totalAverage = Arrays.stream(averages).sum() / len;
-            double variance = 0.0D;
+            double variance = 0.0D, min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
             for (double average : averages) {
+                min = Math.min(min, average);
+                max = Math.max(max, average);
                 double d = average - totalAverage;
                 variance += d * d;
             }
-            stringBuilder.append("Average: ").append(totalAverage).append("; Variance: ").append(variance / len).append("\n");
+            stringBuilder.append("Min: ").append(min).append("; Max: ").append(max).append("\nAverage: ").append(totalAverage).append("; Variance: ").append(variance / len).append("\n");
         }
         return stringBuilder.append("\n").toString();
     }
