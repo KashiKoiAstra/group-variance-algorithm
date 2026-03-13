@@ -1,7 +1,6 @@
 package io.github.rikkakawaii0612.gva;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 public class Population {
     private static final Random RANDOM = new Random();
@@ -9,9 +8,9 @@ public class Population {
     private final List<Individual> individuals;
     private final int capacity;
     private final int groups;
-    private final double[] data;
+    private final DataPoint[] data;
 
-    public Population(double[] data, int groups, int capacity) {
+    public Population(DataPoint[] data, int groups, int capacity) {
         this.individuals = new ArrayList<>();
         this.capacity = capacity;
         this.groups = groups;

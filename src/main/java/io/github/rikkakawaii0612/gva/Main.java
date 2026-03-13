@@ -1,55 +1,115 @@
 package io.github.rikkakawaii0612.gva;
 
 import java.util.*;
-import java.util.stream.Collectors;
+import java.util.function.Function;
 
-//TIP 要<b>运行</b>代码，请按 <shortcut actionId="Run"/> 或
-// 点击装订区域中的 <icon src="AllIcons.Actions.Execute"/> 图标。
 public class Main {
     static void main() {
-//        double[] data = {1.0D, 2.0D, 5.0D, 1.0D,
-//                         2.5D, 4.5D, 0.5D, 3.5D,
-//                         1.5D, 3.0D, 3.5D,
-//                         6.0D, 5.0D, 1.0D       };
-        double[] data = {94, 87, 96, 75, 77, 71, 91, 78, 90, 75, 80, 71, 87, 79, 80, 86, 77, 87, 86, 84, 89, 86, 78, 83, 67, 79, 76,
-                65, 87, 83, 93, 93, 66, 76, 93, 80, 88, 75, 88, 70, 81, 76, 76, 79, 54, 79, 79, 81, 67, 87};
-//        double[][] raw = {{67.0, 70.0, 71.0, 71.0, 80.0, 80.0, 83.0, 84.0, 86.0, 87.0, 87.0, 88.0, 93.0}, {54.0, 67.0, 75.0, 75.0, 75.0, 78.0, 79.0, 86.0, 87.0, 87.0, 93.0, 94.0, 96.0}, {76.0, 76.0, 76.0, 77.0, 77.0, 78.0, 79.0, 79.0, 81.0, 83.0, 91.0, 93.0}, {65.0, 66.0, 76.0, 79.0, 79.0, 80.0, 81.0, 86.0, 87.0, 88.0, 89.0, 90.0}};
-//        double[] data = new double[50];
-//        for (int i = 0; i < 50; i++) {
-//            data[i] = raw[i % 4][i / 4];
-//        }
-//        System.out.println(Arrays.toString(data));
-//        List<Double> list = Arrays.stream(data).boxed().collect(Collectors.toList());
-//        Collections.shuffle(list);
-//        for (int i = 0; i < data.length; i++) {
-//            data[i] = list.get(i);
-//        }
-        //double[] data = {1.0D, 2.0D, 1.0D, 2.0D, 1.0D, 2.0D, 1.5D, 2.0D};
+        DataPoint[] dataPoints = new DataPoint[58];
+        ExcelUtil.readExcel("C:\\Users\\Administrator\\Desktop\\app\\data.xlsx",
+                row -> dataPoints[row.getRowNum()] = new DataPoint(
+                        (int) row.getCell(0).getNumericCellValue(),
+                        new double[]{
+                                row.getCell(3).getNumericCellValue(),
+                                row.getCell(4).getNumericCellValue(),
+                                row.getCell(5).getNumericCellValue(),
+                                row.getCell(6).getNumericCellValue(),
+                                row.getCell(7).getNumericCellValue(),
+                                row.getCell(8).getNumericCellValue()
+                        },
+                        "男".equals(row.getCell(2).getStringCellValue()) ? DataPoint.Gender.MALE : DataPoint.Gender.FEMALE),
+                0, 57);
 
-
-        int capacity = 200, iteration = 10000;
-        Population population = new Population(data, 7, capacity);
-        population.initialize(100);
-        Map<Double, Integer> results = new HashMap<>();
-        for (int i = 0; i < iteration; i++) {
-            double d = population.getBest().getVariance();
-            population.iterate();
-            if (i < 1000) continue;
-            boolean bl = true;
-            for (Double result : results.keySet()) {
-                if (Math.abs(d - result) < 1.0E-7D) {
-                    bl = false;
-                    results.put(result, results.get(result) + 1);
-                    break;
-                }
+        int groups = 9, capacity = 200, iteration = 1000;
+        Individual best = null;
+        for (int i = 0; i < 10; i++) {
+            Individual individual = evolute(dataPoints, groups, capacity, iteration);
+            if (best == null || best.getFitness() < individual.getFitness()) {
+                best = individual;
             }
-            if (bl) {
-                results.put(d, 1);
-            }
-            //System.out.println(individual.getVariance() + ", " + individual.getFitness() + ": " + Arrays.toString(individual.getGrouping()));
         }
-        List<Map.Entry<Double, Integer>> list = results.entrySet().stream().sorted(Comparator.comparingDouble(Map.Entry::getKey)).toList();
-        System.out.println(list);
-        System.out.println((double) list.getFirst().getValue() / iteration);
+        System.out.println("Total Variance: " + best.getVariance());
+        System.out.println("Fitness: " + best.getFitness());
+        System.out.println("Result: ");
+        System.out.println(formatResult(dataPoints, groups, best.getGrouping()));
+    }
+
+    public static Individual evolute(DataPoint[] data, int groups, int capacity, int iteration) {
+        Population population = new Population(data, groups, capacity);
+        population.initialize(capacity);
+        for (int i = 0; i < iteration; i++) {
+            population.iterate();
+        }
+        return population.getBest();
+    }
+
+    public static String formatResult(DataPoint[] data, int groups, int[] grouping) {
+        List<List<DataPoint>> groupList = new ArrayList<>();
+        for (int i = 0; i < groups; i++) {
+            groupList.add(new ArrayList<>());
+        }
+        for (int i = 0; i < grouping.length; i++) {
+            groupList.get(grouping[i]).add(data[i]);
+        }
+        groupList.forEach(list -> list.sort(Comparator.comparingInt(DataPoint::number)));
+        groupList.sort(Comparator
+                .comparingInt((List<DataPoint> list) -> list.size())
+                .reversed()
+                .thenComparingInt(list -> list.getFirst().number()));
+        return  "----------------------------------------Number Groupings----------------------------------------\n" +
+                getSingleDataList(groupList, DataPoint::number, Integer.class) +
+                "----------------------------------------Data 1 Groupings----------------------------------------\n" +
+                getSingleDataList(groupList, point -> point.data()[0]) +
+                "----------------------------------------Data 2 Groupings----------------------------------------\n" +
+                getSingleDataList(groupList, point -> point.data()[1]) +
+                "----------------------------------------Data 3 Groupings----------------------------------------\n" +
+                getSingleDataList(groupList, point -> point.data()[2]) +
+                "----------------------------------------Data 4 Groupings----------------------------------------\n" +
+                getSingleDataList(groupList, point -> point.data()[3]) +
+                "----------------------------------------Data 5 Groupings----------------------------------------\n" +
+                getSingleDataList(groupList, point -> point.data()[4]) +
+                "----------------------------------------Data 6 Groupings----------------------------------------\n" +
+                getSingleDataList(groupList, point -> point.data()[5]) +
+                "----------------------------------------Gender Groupings----------------------------------------\n" +
+                getSingleDataList(groupList, DataPoint::gender, DataPoint.Gender.class);
+    }
+
+    private static String getSingleDataList(List<List<DataPoint>> data,
+                                            Function<DataPoint, Double> target) {
+        return getSingleDataList(data, target, Double.class);
+    }
+
+    private static <T> String getSingleDataList(List<List<DataPoint>> data,
+                                                Function<DataPoint, T> target,
+                                                Class<T> clazz) {
+        final StringBuilder stringBuilder = new StringBuilder();
+        final int len = data.size();
+        final double[] averages = new double[len];
+        final boolean avg = clazz == Double.class;
+        for (int i = 0; i < len; i++) {
+            final List<DataPoint> list = data.get(i);
+            stringBuilder.append(1 + i).append(": [");
+            for (int j = 0; j < list.size(); j++) {
+                if (j > 0) {
+                    stringBuilder.append(", ");
+                }
+                stringBuilder.append(target.apply(list.get(j)));
+            }
+            stringBuilder.append("]");
+            if (avg) {
+                stringBuilder.append(" avg. ").append(averages[i] = list.stream().map(target).mapToDouble(value -> (double) value).sum() / list.size());
+            }
+            stringBuilder.append("\n");
+        }
+        if (avg) {
+            final double totalAverage = Arrays.stream(averages).sum() / len;
+            double variance = 0.0D;
+            for (double average : averages) {
+                double d = average - totalAverage;
+                variance += d * d;
+            }
+            stringBuilder.append("Average: ").append(totalAverage).append("; Variance: ").append(variance / len).append("\n");
+        }
+        return stringBuilder.append("\n").toString();
     }
 }
