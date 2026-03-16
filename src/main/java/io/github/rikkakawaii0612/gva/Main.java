@@ -5,13 +5,15 @@ import java.util.*;
 import java.util.function.Function;
 
 /**
- * 该程序的主类。该程序用于探究在给定成绩数据下，如何分组才能使得分组合理。
+ * 该程序的主类。
+ *
+ * <p>该程序用于探究在给定成绩数据下，如何分组才能使得分组合理。
  * 程序采用遗传算法，即以一种分组情况为一个个体，通过适应度与自然选择机制，
  * 模拟种群的进化，并从中选出最优解。
  *
- * <p>我们从Excel表格中导入数据，并形成数据点（Data Point）。一个数据点由
- * 一个对应编号、学生性别和各科成绩组成。我们的分组综合考虑各科成绩与性别分配，
- * 并尝试使最终分配结果尽可能均匀、合理。
+ * <p>我们从Excel表格中导入数据，并形成数据点（Data Point）。
+ * 一个数据点由一个对应编号、学生性别和各科成绩组成。
+ * 我们的分组综合考虑各科成绩与性别分配，并尝试使最终分配结果尽可能均匀、合理。
  *
  * @see DataPoint
  * @see Individual
@@ -29,7 +31,9 @@ public class Main {
     private static final int GROUPS = 9;
 
     /**
-     * 算法参数。种群容量（Capacity）表示每一代种群的个体数量，
+     * 算法参数。
+     *
+     * <p>种群容量（Capacity）表示每一代种群的个体数量，
      * 权重（Weights）决定每个科目影响分组的程度（第一项为总分影响度，后面为单科），
      * 迭代次数（Iteration）表示种群迭代的代数，
      * 尝试次数（Tries）表示种群进化的模拟次数。
@@ -38,8 +42,8 @@ public class Main {
      */
     private static final int CAPACITY = 200;
     private static final double[] WEIGHTS = {0.1D, 1.0D, 1.0D, 1.0D, 1.0D, 1.0D, 1.0D};
-    private static final int ITERATION = 1000;
-    private static final int TRIES = 100;
+    private static final int ITERATION = 10000;
+    private static final int TRIES = 1000;
 
     /**
      * 程序主方法。

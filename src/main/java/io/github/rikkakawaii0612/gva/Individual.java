@@ -15,6 +15,11 @@ import java.util.*;
  */
 public class Individual {
 
+    /**
+     * 个体基因突变所使用的随机数生成器。
+     *
+     * @see #mutate()
+     */
     private static final Random RANDOM = new Random();
 
     /**
@@ -23,6 +28,14 @@ public class Individual {
      * @see #mutate()
      */
     private static final double MUTATION_CHANCE = 0.02D;
+
+    /**
+     * 分组不均惩罚和性别分配惩罚的力度。
+     *
+     * @see #getFitness()
+     */
+    private static final double AVERAGE_PUNISHMENT = 1.0D;
+    private static final double GENDER_PUNISHMENT = 1.0D;
 
     /**
      * 数据点集。
@@ -38,7 +51,7 @@ public class Individual {
 
     /**
      * 个体适应度，由基因决定。适应度会在尝试获取时计算，
-     * 随后只有在基因突变时（dirty被设为true）才会重新计算。
+     * 随后只有在基因突变时（{@code dirty}被设为{@code true}）才会重新计算。
      */
     private double fitness = Double.NaN;
     private boolean dirty = true;
@@ -57,7 +70,7 @@ public class Individual {
     }
 
     /**
-     * 计算个体适应度。只有在基因突变时（{@code dirty}被设为{@code true}）才会重新计算。
+     * <p>计算个体适应度。只有在基因突变时（{@code dirty}被设为{@code true}）才会重新计算。
      *
      * <p>个体的适应度由基因决定。在种群进化中，适应度高的个体更有可能被选中，并保留基因遗传下来。
      *
@@ -71,8 +84,8 @@ public class Individual {
      * <p>因而目标函数（个体适应度）可以写为
      *
      * <center><b>f(x) = 1 / ( 1 + P<sub>A</sub> + P<sub>G</sub>
-     *     + Σ<sub>1≤i≤m</sub> w<sub>i</sub>s<sub>i</sub><sup>2</sup>
-     *     + (w<sub>total</sub>s<sub>total</sub><sup>2</sup> / m))</b></center>
+     *     + w<sub>total</sub>s<sub>total</sub><sup>2</sup>
+     *     + Σ<sub>1≤i≤m</sub> w<sub>i</sub>s<sub>i</sub><sup>2</sup>)</b></center>
      *
      * 其中m表示数据项数，P<sub>A</sub>表示分组不均惩罚，P<sub>G</sub>表示性别分配惩罚，
      * s<sub>i</sub><sup>2</sup>表示第i项数据计算得到的方差，
@@ -82,9 +95,9 @@ public class Individual {
      *
      * <p>惩罚P<sub>A</sub>, P<sub>G</sub>的具体计算规则为：
      * <ul>
-     *     <li>每有一个组不为均匀人数（[n / k] 或 [1 + (n / k)]，其中[x]表示向下取整，n为人数，k为组数）
-     *     都会使P<sub>A</sub>增加1.0；</li>
-     *     <li>每有一个组不满足性别分配规则都会使P<sub>G</sub>增加1.0。</li>
+     *     <li>每有一个组不为均匀人数（[n / k] 或 1 + [n / k]，其中[x]表示向下取整，n为人数，k为组数）
+     *     都会使P<sub>A</sub>增加{@value AVERAGE_PUNISHMENT}；</li>
+     *     <li>每有一个组不满足性别分配规则都会使P<sub>G</sub>增加{@value GENDER_PUNISHMENT}。</li>
      * </ul>
      *
      * @return 个体适应度
@@ -128,23 +141,22 @@ public class Individual {
         final int idealGroupSize = this.data.length / groups;
         for (int i = 0; i < groups; i++) {
             if (sizes[i] < idealGroupSize || sizes[i] > 1 + idealGroupSize) {
-                d += 1.0D;
+                d += AVERAGE_PUNISHMENT;
             }
             Map<DataPoint.Gender, Integer> map = genderMaps.get(i);
             int m = map.get(DataPoint.Gender.MALE), n = map.get(DataPoint.Gender.FEMALE);
             if (m <= 1 || n <= 1 || (sizes[i] % 2 == 0 && m % 2 != 0)) {
-                d += 1.0D;
+                d += GENDER_PUNISHMENT;
             }
         }
         return this.fitness = 1.0D / (1.0D + d);
     }
 
     /**
-     * 获取各数据的加权总方差。
+     * 计算各数据的加权总方差。
      *
-     * <p>方差计算会针对各数据分别计算每个小组的平均值的方差，
-     * 然后相加，最后还会加上针对数据总和计算的方差。
-     * 每一个方差求和时都会乘上其对应权重，以进行调整。
+     * <p>加权总方差等于每个小组单科成绩的平均值的方差，以及每个小组总分平均值的方差的加权和。
+     * 每个科目的权重由{@link io.github.rikkakawaii0612.gva.Population.Parameters#weight()}决定。
      * 因此，要使返回的值较低，应当让小组之间的总分和单科成绩都较为接近。
      *
      * @return 加权总方差
@@ -168,26 +180,35 @@ public class Individual {
         final double[] totalGroupAverages = new double[groups];
         final int dataSize = this.data[0].data().length;
 
-        // 通过循环，获得每个科目成绩的组平均值
+        // 通过循环，获得每个科目成绩所得的方差，以及各组总分平均值
         double[] weights = this.parameters.weight();
         for (int m = 0; m < dataSize; m++) {
+            // 获取每个小组该科成绩分别的平均值
             final double[] groupAverages = new double[groups];
             for (int i = 0; i < this.data.length; i++) {
                 groupAverages[this.grouping[i]] += this.data[i].data()[m];
             }
+
+            // 将该科平均成绩加到总分平均成绩上
             for (int i = 0; i < groupAverages.length; i++) {
                 totalGroupAverages[i] += groupAverages[i] /= groupSizes[i];
             }
+
+            // 求每个小组平均成绩的平均值
             double average = 0.0;
             for (double groupAverage : groupAverages) {
                 average += groupAverage;
             }
             average /= groups;
+
+            // 计算单科方差
             double variance = 0.0D;
             for (double value : groupAverages) {
                 double d = value - average;
                 variance += d * d;
             }
+
+            // 向总方差加上一定权重的该科目方差
             finalVariance += weights[1 + m] * variance / groups;
         }
 
@@ -205,6 +226,7 @@ public class Individual {
             totalVariance += d * d;
         }
 
+        // 补上总成绩方差
         return finalVariance + weights[0] * totalVariance;
     }
 
