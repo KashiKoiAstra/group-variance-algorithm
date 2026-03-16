@@ -226,7 +226,7 @@ public class Individual {
         }
         this.dirty = true;
         for (int i = 0; i < this.data.length; i++) {
-            if (RANDOM.nextDouble() < 0.02D) {
+            if (RANDOM.nextDouble() < MUTATION_CHANCE) {
                 this.grouping[i] = RANDOM.nextInt(this.parameters.groups());
             }
         }
