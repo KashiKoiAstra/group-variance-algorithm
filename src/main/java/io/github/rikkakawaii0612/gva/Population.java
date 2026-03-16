@@ -43,27 +43,26 @@ public class Population {
     private final List<Individual> individuals;
 
     /**
-     * 种群容量。每次迭代时，种群都会尝试使个体数量达到这个值。
+     * 种群参数。
+     *
+     * @see Parameters
      */
-    private final int capacity;
+    private final Parameters parameters;
 
     /**
-     * 算法输入的数据，即数据点集与分组数量。
+     * 算法输入的数据点集。
      */
     private final DataPoint[] data;
-    private final int groups;
 
     /**
      * 创建一个新种群的构造函数。
      *
      * @param data 数据点集
-     * @param groups 分组数量
-     * @param capacity 种群容量
+     * @param parameters 种群参数
      */
-    public Population(DataPoint[] data, int groups, int capacity) {
+    public Population(DataPoint[] data, Parameters parameters) {
         this.individuals = new ArrayList<>();
-        this.capacity = capacity;
-        this.groups = groups;
+        this.parameters = parameters;
         this.data = data;
     }
 
@@ -73,15 +72,15 @@ public class Population {
     public void initialize() {
         int[] arr = new int[this.data.length];
         for (int i = 0; i < this.data.length; i++) {
-            arr[i] = i % this.groups;
+            arr[i] = i % this.parameters.groups;
         }
-        for (int i = 0; i < this.capacity; i++) {
-            this.individuals.add(new Individual(this.data, this.groups, arr.clone()));
+        for (int i = 0; i < this.parameters.groups; i++) {
+            this.individuals.add(new Individual(this.data, this.parameters, arr.clone()));
         }
     }
 
     /**
-     * 选择优良父代。这会从种群中选出{@code CHOOSING_COUNT}个个体，
+     * 选择优良父代。这会从种群中选出{@value CHOOSING_COUNT}个个体，
      * 并选择出适应度最高的个体。这种选择方式也叫做锦标赛选择。
      *
      * @return 抽样选择得到的最优个体
@@ -115,7 +114,7 @@ public class Population {
         list.add(best.copy());
 
         // 不断选择父代产生子代，直到填满新种群
-        while (list.size() < this.capacity) {
+        while (list.size() < this.parameters.groups) {
             // 选择父代，通过基因重组产生子代
             Individual x = this.chooseIndividual();
             Individual y = this.chooseIndividual();
@@ -146,7 +145,7 @@ public class Population {
         for (int i = 0; i < this.data.length; i++) {
             grouping[i] = RANDOM.nextInt(2) == 0 ? xGrouping[i] : yGrouping[i];
         }
-        return new Individual(this.data, this.groups, grouping);
+        return new Individual(this.data, this.parameters, grouping);
     }
 
     /**
@@ -162,5 +161,17 @@ public class Population {
             }
         }
         return best;
+    }
+
+    /**
+     * 种群参数。种群容量决定每次迭代时个体数目的上限，
+     * 权重列表决定每个科目计算方差时获得的权重，
+     * 其中第一项为总分权重，后面若干项为各单科权重。
+     *
+     * @param groups 分组个数
+     * @param capacity 种群容量
+     * @param weight 权重列表
+     */
+    public record Parameters(int groups, int capacity, double[] weight) {
     }
 }

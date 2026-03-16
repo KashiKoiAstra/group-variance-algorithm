@@ -30,14 +30,16 @@ public class Main {
 
     /**
      * 算法参数。种群容量（Capacity）表示每一代种群的个体数量，
+     * 权重（Weights）决定每个科目影响分组的程度（第一项为总分影响度，后面为单科），
      * 迭代次数（Iteration）表示种群迭代的代数，
      * 尝试次数（Tries）表示种群进化的模拟次数。
      *
      * <p>这些参数应当合理选择，以在算法耗时与解的最优度之间寻求平衡。
      */
     private static final int CAPACITY = 200;
+    private static final double[] WEIGHTS = {0.1D, 1.0D, 1.0D, 1.0D, 1.0D, 1.0D, 1.0D};
     private static final int ITERATION = 1000;
-    private static final int TRIES = 10;
+    private static final int TRIES = 100;
 
     /**
      * 程序主方法。
@@ -51,7 +53,6 @@ public class Main {
 
         // 数据点的导入，使用数组存储
         // 表格第一列为学生编号，第二列为性别，往后若干列为单科成绩，这里包含六科
-        // TODO: 各科及总分权重
         DataPoint[] dataPoints = new DataPoint[DATA_COUNT];
         try {
             ExcelUtil.readExcel(EXCEL_PATH,
@@ -79,7 +80,7 @@ public class Main {
         // 从多次种群进化模拟中寻求最优解
         Individual best = null;
         for (int i = 0; i < TRIES; i++) {
-            Individual individual = evolute(dataPoints, GROUPS, CAPACITY, ITERATION);
+            Individual individual = evolute(dataPoints, new Population.Parameters(GROUPS, CAPACITY, WEIGHTS), ITERATION);
             if (best == null || best.getFitness() < individual.getFitness()) {
                 best = individual;
             }
@@ -101,13 +102,12 @@ public class Main {
      * 模拟一次种群进化，选出最佳个体。
      *
      * @param data 数据点集
-     * @param groups 小组个数
-     * @param capacity 种群容量，影响多样性
+     * @param parameters 种群参数
      * @param iteration 迭代次数，越高则得到更优解的可能性越高
      * @return 本次种群进化模拟最终的最优个体
      */
-    public static Individual evolute(DataPoint[] data, int groups, int capacity, int iteration) {
-        Population population = new Population(data, groups, capacity);
+    public static Individual evolute(DataPoint[] data, Population.Parameters parameters, int iteration) {
+        Population population = new Population(data, parameters);
 
         // 放置种群的初始个体
         population.initialize();

@@ -6,6 +6,7 @@ import java.util.*;
  * 种群中的一个个体。一个个体代表一种分组情况，分组情况即个体基因。
  * 
  * <p>每一个个体都有其适应度，由基因决定。适应度的计算综合考虑分组均匀度、性别分配、各科平均分、总分平均分。
+ * 适应度即我们的目标函数。见{@link #getFitness()}。
  *
  * @see DataPoint
  * @see Population
@@ -13,7 +14,15 @@ import java.util.*;
  * @author RikkaKawaii0612
  */
 public class Individual {
+
     private static final Random RANDOM = new Random();
+
+    /**
+     * 每个基因片段的变异概率。
+     *
+     * @see #mutate()
+     */
+    private static final double MUTATION_CHANCE = 0.02D;
 
     /**
      * 数据点集。
@@ -21,10 +30,10 @@ public class Individual {
     private final DataPoint[] data;
 
     /**
-     * 小组个数与分组情况（即个体基因）。
+     * 所处种群参数与分组情况（即个体基因）。
      * 在这里，基因按顺序记录每个数据点被分到的小组序号。
      */
-    private final int groups;
+    private final Population.Parameters parameters;
     private final int[] grouping;
 
     /**
@@ -38,17 +47,17 @@ public class Individual {
      * 个体的构造函数。
      *
      * @param data 数据点集
-     * @param groups 小组个数
+     * @param parameters 种群参数
      * @param grouping 分组情况，即基因
      */
-    public Individual(DataPoint[] data, int groups, int[] grouping) {
+    public Individual(DataPoint[] data, Population.Parameters parameters, int[] grouping) {
         this.data = data;
-        this.groups = groups;
+        this.parameters = parameters;
         this.grouping = grouping;
     }
 
     /**
-     * 获取个体适应度。只有在基因突变时（{@code dirty}被设为{@code true}）才会重新计算。
+     * 计算个体适应度。只有在基因突变时（{@code dirty}被设为{@code true}）才会重新计算。
      *
      * <p>个体的适应度由基因决定。在种群进化中，适应度高的个体更有可能被选中，并保留基因遗传下来。
      *
@@ -61,19 +70,21 @@ public class Individual {
      *
      * <p>因而目标函数（个体适应度）可以写为
      *
-     * <center><b>f(x) = 1 / ( 1 + p<sub>a</sub> + p<sub>s</sub>
-     *     + Σ<sub>1≤i≤m</sub> s<sub>i</sub><sup>2</sup>
-     *     + (s<sub>total</sub><sup>2</sup> / m))</b></center>
+     * <center><b>f(x) = 1 / ( 1 + P<sub>A</sub> + P<sub>G</sub>
+     *     + Σ<sub>1≤i≤m</sub> w<sub>i</sub>s<sub>i</sub><sup>2</sup>
+     *     + (w<sub>total</sub>s<sub>total</sub><sup>2</sup> / m))</b></center>
      *
-     * 其中m表示数据项数，p<sub>a</sub>表示分组不均惩罚，p<sub>s</sub>表示性别分配惩罚，
+     * 其中m表示数据项数，P<sub>A</sub>表示分组不均惩罚，P<sub>G</sub>表示性别分配惩罚，
      * s<sub>i</sub><sup>2</sup>表示第i项数据计算得到的方差，
-     * s<sub>total</sub><sup>2</sup>表示数据总和计算得到的方差。
+     * s<sub>total</sub><sup>2</sup>表示数据总和计算得到的方差，
+     * w<sub>i</sub>表示第i项数据的权重，
+     * w<sub>total</sub>表示数据总和的权重。
      *
-     * <p>惩罚p<sub>a</sub>, p<sub>s</sub>的具体计算规则为：
+     * <p>惩罚P<sub>A</sub>, P<sub>G</sub>的具体计算规则为：
      * <ul>
-     *     <li>每有一个组不为均匀人数（[人数 / 组数] 或 [1 + (人数 / 组数)]，其中[x]表示向下取整）
-     *     都会使p<sub>a</sub>增加1.0；</li>
-     *     <li>每有一个组不满足性别分配规则都会使p<sub>s</sub>增加1.0。</li>
+     *     <li>每有一个组不为均匀人数（[n / k] 或 [1 + (n / k)]，其中[x]表示向下取整，n为人数，k为组数）
+     *     都会使P<sub>A</sub>增加1.0；</li>
+     *     <li>每有一个组不满足性别分配规则都会使P<sub>G</sub>增加1.0。</li>
      * </ul>
      *
      * @return 个体适应度
@@ -91,15 +102,17 @@ public class Individual {
             return this.fitness = 0.0D;
         }
 
+        final int groups = this.parameters.groups();
+
         // 计算每组人数
-        final int[] sizes = new int[this.groups];
+        final int[] sizes = new int[groups];
         for (int i = 0; i < this.data.length; i++) {
             sizes[this.grouping[i]]++;
         }
 
         // 性别分配分析，统计各组的两种性别人数
         final List<Map<DataPoint.Gender, Integer>> genderMaps = new ArrayList<>();
-        for (int i = 0; i < this.groups; i++) {
+        for (int i = 0; i < groups; i++) {
             Map<DataPoint.Gender, Integer> map = new EnumMap<>(DataPoint.Gender.class);
             map.put(DataPoint.Gender.MALE, 0);
             map.put(DataPoint.Gender.FEMALE, 0);
@@ -112,8 +125,8 @@ public class Individual {
         }
 
         // 分组均匀惩罚与性别分配惩罚
-        final int idealGroupSize = this.data.length / this.groups;
-        for (int i = 0; i < this.groups; i++) {
+        final int idealGroupSize = this.data.length / groups;
+        for (int i = 0; i < groups; i++) {
             if (sizes[i] < idealGroupSize || sizes[i] > 1 + idealGroupSize) {
                 d += 1.0D;
             }
@@ -130,26 +143,35 @@ public class Individual {
      * 获取各数据的加权总方差。
      *
      * <p>方差计算会针对各数据分别计算每个小组的平均值的方差，
-     * 然后相加，最后还会加上针对数据总和计算的方差（这部分权重较低）。
+     * 然后相加，最后还会加上针对数据总和计算的方差。
+     * 每一个方差求和时都会乘上其对应权重，以进行调整。
      * 因此，要使返回的值较低，应当让小组之间的总分和单科成绩都较为接近。
-     * 计算的方式为：
-     * <p>{@code 加权总方差 = 各数据得到的方差 + ( 总数据得到的方差 / 数据种类个数 )}
      *
      * @return 加权总方差
      */
     public double getVariance() {
+        // 无数据异常处理
         if (this.data.length == 0) {
             return 0.0D;
         }
-        final int[] groupSizes = new int[this.groups];
+
+        final int groups = this.parameters.groups();
+
+        // 计算每组人数
+        final int[] groupSizes = new int[groups];
         for (int i = 0; i < this.data.length; i++) {
             groupSizes[this.grouping[i]]++;
         }
+
+        // 定义变量，为求和做准备
         double finalVariance = 0.0D;
-        final double[] totalGroupAverages = new double[this.groups];
+        final double[] totalGroupAverages = new double[groups];
         final int dataSize = this.data[0].data().length;
+
+        // 通过循环，获得每个科目成绩的组平均值
+        double[] weights = this.parameters.weight();
         for (int m = 0; m < dataSize; m++) {
-            final double[] groupAverages = new double[this.groups];
+            final double[] groupAverages = new double[groups];
             for (int i = 0; i < this.data.length; i++) {
                 groupAverages[this.grouping[i]] += this.data[i].data()[m];
             }
@@ -160,28 +182,30 @@ public class Individual {
             for (double groupAverage : groupAverages) {
                 average += groupAverage;
             }
-            average /= this.groups;
+            average /= groups;
             double variance = 0.0D;
             for (double value : groupAverages) {
                 double d = value - average;
                 variance += d * d;
             }
-            finalVariance += variance / this.groups;
+            finalVariance += weights[1 + m] * variance / groups;
         }
 
+        // 计算每组总分平均值的平均值
         double totalAverage = 0.0D;
         for (double groupAverage : totalGroupAverages) {
             totalAverage += groupAverage;
         }
+        totalAverage /= groups;
 
-        totalAverage /= this.groups;
+        // 计算总成绩的方差
         double totalVariance = 0.0D;
         for (double value : totalGroupAverages) {
             double d = value - totalAverage;
             totalVariance += d * d;
         }
 
-        return finalVariance + totalVariance / dataSize;
+        return finalVariance + weights[0] * totalVariance;
     }
 
     /**
@@ -194,7 +218,7 @@ public class Individual {
     }
 
     /**
-     * 进行基因突变。个体的每个基因点都有2%随机变异，这为种群带来了多样性。
+     * 进行基因突变。个体的每个基因点都有{@value MUTATION_CHANCE}的概率随机变异，这为种群带来了多样性。
      */
     public void mutate() {
         if (this.data.length == 0) {
@@ -203,7 +227,7 @@ public class Individual {
         this.dirty = true;
         for (int i = 0; i < this.data.length; i++) {
             if (RANDOM.nextDouble() < 0.02D) {
-                this.grouping[i] = RANDOM.nextInt(this.groups);
+                this.grouping[i] = RANDOM.nextInt(this.parameters.groups());
             }
         }
     }
@@ -214,6 +238,6 @@ public class Individual {
      * @return 该个体的一份拷贝
      */
     public Individual copy() {
-        return new Individual(this.data, this.groups, this.grouping.clone());
+        return new Individual(this.data, this.parameters, this.grouping.clone());
     }
 }
