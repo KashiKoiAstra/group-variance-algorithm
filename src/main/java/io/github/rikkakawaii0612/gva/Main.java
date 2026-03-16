@@ -1,5 +1,6 @@
 package io.github.rikkakawaii0612.gva;
 
+import java.io.IOException;
 import java.util.*;
 import java.util.function.Function;
 
@@ -42,29 +43,35 @@ public class Main {
      * 程序主方法。
      */
     static void main() {
-        // 数据点的导入，使用数组存储
-        // 表格第一列为学生编号，第二列为性别，往后若干列为单科成绩，这里包含六科
-        // TODO: 各科及总分权重
-        DataPoint[] dataPoints = new DataPoint[DATA_COUNT];
-        ExcelUtil.readExcel(EXCEL_PATH,
-                row -> dataPoints[row.getRowNum()] = new DataPoint(
-                        (int) row.getCell(0).getNumericCellValue(),
-                        new double[]{
-                                row.getCell(3).getNumericCellValue(),
-                                row.getCell(4).getNumericCellValue(),
-                                row.getCell(5).getNumericCellValue(),
-                                row.getCell(6).getNumericCellValue(),
-                                row.getCell(7).getNumericCellValue(),
-                                row.getCell(8).getNumericCellValue()
-                        },
-                        "男".equals(row.getCell(2).getStringCellValue()) ? DataPoint.Gender.MALE : DataPoint.Gender.FEMALE),
-                0, DATA_COUNT - 1);
-
         // 程序输出
         System.out.println("Grouping Algorithm by RikkaKawaii0612.");
         System.out.println("Data Count: " + DATA_COUNT + "; Group Count: " + GROUPS);
         System.out.println("Capacity: " + CAPACITY + "; Iteration: " + ITERATION + "; Tries: " + TRIES);
         System.out.println();
+
+        // 数据点的导入，使用数组存储
+        // 表格第一列为学生编号，第二列为性别，往后若干列为单科成绩，这里包含六科
+        // TODO: 各科及总分权重
+        DataPoint[] dataPoints = new DataPoint[DATA_COUNT];
+        try {
+            ExcelUtil.readExcel(EXCEL_PATH,
+                    row -> dataPoints[row.getRowNum()] = new DataPoint(
+                            (int) row.getCell(0).getNumericCellValue(),
+                            new double[]{
+                                    row.getCell(3).getNumericCellValue(),
+                                    row.getCell(4).getNumericCellValue(),
+                                    row.getCell(5).getNumericCellValue(),
+                                    row.getCell(6).getNumericCellValue(),
+                                    row.getCell(7).getNumericCellValue(),
+                                    row.getCell(8).getNumericCellValue()
+                            },
+                            "男".equals(row.getCell(2).getStringCellValue()) ? DataPoint.Gender.MALE : DataPoint.Gender.FEMALE),
+                    0, DATA_COUNT - 1);
+        } catch (IOException e) {
+            System.err.println("Excel File Import Failed. Message: " + e.getLocalizedMessage());
+            System.err.println("Stopped running Algorithm due to missing .xlsx file.");
+            return;
+        }
 
         // 计时开始
         long l = System.nanoTime();
@@ -101,10 +108,15 @@ public class Main {
      */
     public static Individual evolute(DataPoint[] data, int groups, int capacity, int iteration) {
         Population population = new Population(data, groups, capacity);
-        population.initialize(capacity);
+
+        // 放置种群的初始个体
+        population.initialize();
+
+        // 循环迭代种群
         for (int i = 0; i < iteration; i++) {
             population.iterate();
         }
+
         return population.getBest();
     }
 
@@ -123,7 +135,7 @@ public class Main {
             return "No Data Involved";
         }
 
-        // 转化为更方便读取的小组列表
+        // 转换为更方便读取的小组列表
         List<List<DataPoint>> groupList = new ArrayList<>();
         for (int i = 0; i < groups; i++) {
             groupList.add(new ArrayList<>());
@@ -132,7 +144,7 @@ public class Main {
             groupList.get(grouping[i]).add(data[i]);
         }
 
-        // 小组排序，人数偏多的小组排在前面，并按照学号排列小组
+        // 小组排序，人数偏多的小组排在前面，最低学号更低的小组排在前面，小组内部按学号排序
         groupList.forEach(list -> list.sort(Comparator.comparingInt(DataPoint::number)));
         groupList.sort(Comparator
                 .comparingInt((List<DataPoint> list) -> list.size())
@@ -168,7 +180,7 @@ public class Main {
     }
 
     /**
-     * 给需要求平均值的数据用的
+     * 给需要求平均值的数据用的。
      */
     private static String getSingleDataList(List<List<DataPoint>> data,
                                             Function<DataPoint, Double> target) {
@@ -189,11 +201,14 @@ public class Main {
         final StringBuilder stringBuilder = new StringBuilder();
         final int len = data.size();
         final double[] averages = new double[len];
+        // 如果数据类型为双精度浮点数，则额外输出平均值
         final boolean avg = clazz == Double.class;
 
         // 循环输出每一个小组的数据
         for (int i = 0; i < len; i++) {
             final List<DataPoint> list = data.get(i);
+
+            // 组合文本与数据
             stringBuilder.append(1 + i).append(": [");
             for (int j = 0; j < list.size(); j++) {
                 if (j > 0) {
@@ -210,6 +225,7 @@ public class Main {
             }
             stringBuilder.append("\n");
         }
+
         if (avg) {
             // 额外输出各组平均数据的平均值、最值和方差
             final double totalAverage = Arrays.stream(averages).sum() / len;
@@ -222,6 +238,7 @@ public class Main {
             }
             stringBuilder.append("Min: ").append(min).append("; Max: ").append(max).append("\nAverage: ").append(totalAverage).append("; Variance: ").append(variance / len).append("\n");
         }
+
         return stringBuilder.append("\n").toString();
     }
 }

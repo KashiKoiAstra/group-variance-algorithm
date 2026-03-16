@@ -2,14 +2,64 @@ package io.github.rikkakawaii0612.gva;
 
 import java.util.*;
 
+/**
+ * 种群，即生物进化的基本单位。一个种群包含容量允许数目的个体。在遗传算法中，
+ * 种群相当于“解的集合”，种群的进化就是通过对适应度高的个体的一定选择，
+ * 尝试找出更优解。
+ *
+ * <p>种群的进化具有<i>随机性</i>。具体来说，每次对种群进化模拟的结果都不可预测，
+ * 这是因为：(1)个体基因的突变具有随机性；(2)每次迭代时父代的选择具有随机性；
+ * (3)父代产生子代时基因的重新组合具有随机性。这种随机性带来了种群多样性，
+ * 允许算法探索更广的解空间，更有可能获得更优解。
+ *
+ * <p>种群的进化具有<i>上升性</i>。每次迭代时，种群会保留最优个体的基因，
+ * 从而种群至少不会倒退。由于子代有可能继承父代的较优良基因，种群总是向前发展的。
+ *
+ * <p>需要注意的是，种群进化<b>不一定</b>能找到最优解。种群找到的解的可靠性，
+ * 取决于设置的容量、迭代次数等参数。这就需要使用算法时使用合适的参数，
+ * 以平衡解的可靠性与算法耗时。单一种群的进化可能陷入“局部低谷”：
+ * 所有个体处在局部最优的区域，从而难以通过基因突变、重组找到更优解。
+ * 因此，运行算法时应当创建多个种群，分别独立进化，从多次进化模拟中找到最优个体。
+ *
+ * @see Individual
+ *
+ * @author RikkaKawaii0612
+ */
 public class Population {
-    private static final Random RANDOM = new Random();
-    private static final int CHOOSING_COUNT = 5;
-    private final List<Individual> individuals;
-    private final int capacity;
-    private final int groups;
-    private final DataPoint[] data;
 
+    /**
+     * 种群进化模拟所使用的随机数生成器。
+     */
+    private static final Random RANDOM = new Random();
+
+    /**
+     * 每次迭代时，父代竞争选择的个体数量。
+     */
+    private static final int CHOOSING_COUNT = 5;
+
+    /**
+     * 种群所含的所有个体。
+     */
+    private final List<Individual> individuals;
+
+    /**
+     * 种群容量。每次迭代时，种群都会尝试使个体数量达到这个值。
+     */
+    private final int capacity;
+
+    /**
+     * 算法输入的数据，即数据点集与分组数量。
+     */
+    private final DataPoint[] data;
+    private final int groups;
+
+    /**
+     * 创建一个新种群的构造函数。
+     *
+     * @param data 数据点集
+     * @param groups 分组数量
+     * @param capacity 种群容量
+     */
     public Population(DataPoint[] data, int groups, int capacity) {
         this.individuals = new ArrayList<>();
         this.capacity = capacity;
@@ -17,16 +67,25 @@ public class Population {
         this.data = data;
     }
 
-    public void initialize(int count) {
+    /**
+     * 初始化种群。这会向种群放置个体，直到个体数量达到容量限制。
+     */
+    public void initialize() {
         int[] arr = new int[this.data.length];
         for (int i = 0; i < this.data.length; i++) {
             arr[i] = i % this.groups;
         }
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < this.capacity; i++) {
             this.individuals.add(new Individual(this.data, this.groups, arr.clone()));
         }
     }
 
+    /**
+     * 选择优良父代。这会从种群中选出{@code CHOOSING_COUNT}个个体，
+     * 并选择出适应度最高的个体。这种选择方式也叫做锦标赛选择。
+     *
+     * @return 抽样选择得到的最优个体
+     */
     private Individual chooseIndividual() {
         Individual chosen = null;
         for (int i = 0; i < CHOOSING_COUNT; i++) {
@@ -38,25 +97,49 @@ public class Population {
         return chosen;
     }
 
+    /**
+     * 迭代一次种群。这会保留最优个体，并选择父代通过基因重组产生后代，
+     * 并产生新一代的种群。
+     */
     public void iterate() {
+        // 种群无个体时（可能未初始化）不迭代
         if (this.individuals.isEmpty()) {
             return;
         }
-        Individual best = this.getBest();
-        this.individuals.addAll(List.copyOf(this.individuals));
+
+        // 新一代种群的个体列表
         List<Individual> list = new ArrayList<>();
+
+        // 选出并保留最优个体
+        Individual best = this.getBest();
         list.add(best.copy());
+
+        // 不断选择父代产生子代，直到填满新种群
         while (list.size() < this.capacity) {
+            // 选择父代，通过基因重组产生子代
             Individual x = this.chooseIndividual();
             Individual y = this.chooseIndividual();
             Individual individual = this.mate(x, y);
+
+            // 子代进行基因突变
             individual.mutate();
+
             list.add(individual);
         }
+
+        // 设置种群个体为新一代个体
         this.individuals.clear();
         this.individuals.addAll(list);
     }
 
+    /**
+     * 通过给定父代产生新的个体。新的个体的基因来自父代双方，
+     * 选择机制为每个基因片段随机选择父代一方继承。
+     *
+     * @param x 父代
+     * @param y 父代
+     * @return 新个体
+     */
     public Individual mate(Individual x, Individual y) {
         int[] grouping = new int[this.data.length];
         int[] xGrouping = x.getGrouping(), yGrouping = y.getGrouping();
@@ -66,6 +149,11 @@ public class Population {
         return new Individual(this.data, this.groups, grouping);
     }
 
+    /**
+     * 获取种群最优个体。
+     *
+     * @return 最优个体
+     */
     public Individual getBest() {
         Individual best = null;
         for (Individual individual : this.individuals) {

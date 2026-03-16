@@ -9,6 +9,8 @@ import java.util.*;
  *
  * @see DataPoint
  * @see Population
+ *
+ * @author RikkaKawaii0612
  */
 public class Individual {
     private static final Random RANDOM = new Random();
@@ -46,14 +48,33 @@ public class Individual {
     }
 
     /**
-     * 获取个体适应度。只有在基因突变时（dirty被设为true）才会重新计算。
+     * 获取个体适应度。只有在基因突变时（{@code dirty}被设为{@code true}）才会重新计算。
      *
-     * <p>个体的适应度由基因决定。首先，计算各科目成绩以及总分的小组平均分的方差，
+     * <p>个体的适应度由基因决定。在种群进化中，适应度高的个体更有可能被选中，并保留基因遗传下来。
+     *
+     * <p>适应度计算遵循一定算法。首先，计算各科目成绩以及总分的小组平均分的方差，
      * 然后相加，再对不符合分组均匀规则（每组人数应尽可能均匀）、性别分配规则（每组
      * 必须包含至少两个男生和女生，且若组员数为偶数，则男女都应为偶数）进行一定惩罚，
-     * 即增加方差值，最后计算出个体适应度=1/(1+方差)。
+     * 即增加方差值，最后计算得到：
      *
-     * <p>在种群进化中，适应度高的个体更有可能被选中，并保留基因遗传下来。
+     * <center><b>个体适应度 = 1 / ( 1 + 惩罚后的加权总方差)</b></center>
+     *
+     * <p>因而目标函数（个体适应度）可以写为
+     *
+     * <center><b>f(x) = 1 / ( 1 + p<sub>a</sub> + p<sub>s</sub>
+     *     + Σ<sub>1≤i≤m</sub> s<sub>i</sub><sup>2</sup>
+     *     + (s<sub>total</sub><sup>2</sup> / m))</b></center>
+     *
+     * 其中m表示数据项数，p<sub>a</sub>表示分组不均惩罚，p<sub>s</sub>表示性别分配惩罚，
+     * s<sub>i</sub><sup>2</sup>表示第i项数据计算得到的方差，
+     * s<sub>total</sub><sup>2</sup>表示数据总和计算得到的方差。
+     *
+     * <p>惩罚p<sub>a</sub>, p<sub>s</sub>的具体计算规则为：
+     * <ul>
+     *     <li>每有一个组不为均匀人数（[人数 / 组数] 或 [1 + (人数 / 组数)]，其中[x]表示向下取整）
+     *     都会使p<sub>a</sub>增加1.0；</li>
+     *     <li>每有一个组不满足性别分配规则都会使p<sub>s</sub>增加1.0。</li>
+     * </ul>
      *
      * @return 个体适应度
      */
@@ -106,9 +127,15 @@ public class Individual {
     }
 
     /**
-     * 获取各数据方差之和。
+     * 获取各数据的加权总方差。
      *
-     * @return 各数据方差之和
+     * <p>方差计算会针对各数据分别计算每个小组的平均值的方差，
+     * 然后相加，最后还会加上针对数据总和计算的方差（这部分权重较低）。
+     * 因此，要使返回的值较低，应当让小组之间的总分和单科成绩都较为接近。
+     * 计算的方式为：
+     * <p>{@code 加权总方差 = 各数据得到的方差 + ( 总数据得到的方差 / 数据种类个数 )}
+     *
+     * @return 加权总方差
      */
     public double getVariance() {
         if (this.data.length == 0) {
@@ -146,6 +173,7 @@ public class Individual {
         for (double groupAverage : totalGroupAverages) {
             totalAverage += groupAverage;
         }
+
         totalAverage /= this.groups;
         double totalVariance = 0.0D;
         for (double value : totalGroupAverages) {
