@@ -3,7 +3,7 @@ package io.github.rikkakawaii0612.gva;
 import java.util.*;
 
 /**
- * 种群，即生物进化的基本单位。
+ * 种群（Population），即生物进化的基本单位。
  *
  * <p>一个种群包含容量允许数目的个体。在遗传算法中，种群相当于“解的集合”，
  * 种群的进化就是通过对适应度高的个体的一定选择，尝试找出更优解。
@@ -35,7 +35,7 @@ public class Population {
      * @see #chooseIndividual()
      * @see #mate(Individual, Individual)
      */
-    private static final Random RANDOM = new Random();
+    private final Random random = new Random();
 
     /**
      * 每次迭代时，父代竞争选择的个体数量。
@@ -74,15 +74,18 @@ public class Population {
     }
 
     /**
-     * 初始化种群。这会向种群放置个体，直到个体数量达到容量限制。
+     * <p>初始化种群。这会向种群放置随机基因的个体，直到个体数量达到容量限制。
+     *
+     * <p>个体的初始基因都满足分组均匀规则，以缩短迭代次数。
      */
     public void initialize() {
-        int[] arr = new int[this.data.length];
+        List<Integer> list = new ArrayList<>();
         for (int i = 0; i < this.data.length; i++) {
-            arr[i] = i % this.parameters.groups;
+            list.add(i % this.parameters.groups);
         }
         for (int i = 0; i < this.parameters.groups; i++) {
-            this.individuals.add(new Individual(this.data, this.parameters, arr.clone()));
+            Collections.shuffle(list);
+            this.individuals.add(new Individual(this.data, this.parameters, list.stream().mapToInt(Integer::intValue).toArray()));
         }
     }
 
@@ -95,7 +98,7 @@ public class Population {
     private Individual chooseIndividual() {
         Individual chosen = null;
         for (int i = 0; i < CHOOSING_COUNT; i++) {
-            Individual individual = this.individuals.get(RANDOM.nextInt(this.individuals.size()));
+            Individual individual = this.individuals.get(random.nextInt(this.individuals.size()));
             if (chosen == null || chosen.getFitness() < individual.getFitness()) {
                 chosen = individual;
             }
@@ -150,7 +153,7 @@ public class Population {
         int[] grouping = new int[this.data.length];
         int[] xGrouping = x.getGrouping(), yGrouping = y.getGrouping();
         for (int i = 0; i < this.data.length; i++) {
-            grouping[i] = RANDOM.nextInt(2) == 0 ? xGrouping[i] : yGrouping[i];
+            grouping[i] = random.nextInt(2) == 0 ? xGrouping[i] : yGrouping[i];
         }
         return new Individual(this.data, this.parameters, grouping);
     }

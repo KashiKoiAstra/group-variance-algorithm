@@ -2,6 +2,10 @@ package io.github.rikkakawaii0612.gva;
 
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.Function;
 
 /**
@@ -15,6 +19,9 @@ import java.util.function.Function;
  * 一个数据点由一个对应编号、学生性别和各科成绩组成。
  * 我们的分组综合考虑各科成绩与性别分配，并尝试使最终分配结果尽可能均匀、合理。
  *
+ * <p>通常运行该算法时会模拟多次独立的种群进化。我们使用了多线程并行计算，
+ * 将任务分摊到各个CPU核心上，充分利用CPU，以此提高计算速度。
+ *
  * @see DataPoint
  * @see Individual
  * @see Population
@@ -24,7 +31,7 @@ import java.util.function.Function;
 public class Main {
 
     /**
-     * 表格文件路径、数据点个数（学生人数）和小组个数。
+     * 表格文件路径、数据点个数（学生人数）和小组个数。这是算法的数据来源。
      */
     private static final String EXCEL_PATH = "C:\\Users\\Administrator\\Documents\\data.xlsx";
     private static final int DATA_COUNT = 58;
@@ -39,6 +46,11 @@ public class Main {
      * 尝试次数（Tries）表示种群进化的模拟次数。
      *
      * <p>这些参数应当合理选择，以在算法耗时与解的最优度之间寻求平衡。
+     *
+     * @see Individual#MUTATION_CHANCE 个体基因变异概率
+     * @see Individual#AVERAGE_PUNISHMENT 分组不均惩罚系数
+     * @see Individual#GENDER_PUNISHMENT 性别分配惩罚系数
+     * @see Population#CHOOSING_COUNT 锦标赛选择人数
      */
     private static final int CAPACITY = 200;
     private static final double[] WEIGHTS = {0.1D, 1.0D, 1.0D, 1.0D, 1.0D, 1.0D, 1.0D};
@@ -78,15 +90,34 @@ public class Main {
             return;
         }
 
-        // 计时开始
-        long l = System.nanoTime();
+        // 多线程并行运算
+        final int nThreads = Runtime.getRuntime().availableProcessors();
+        List<Future<Individual>> futures = new ArrayList<>();
 
-        // 从多次种群进化模拟中寻求最优解
+        int finished = 0;
         Individual best = null;
-        for (int i = 0; i < TRIES; i++) {
-            Individual individual = evolute(dataPoints, new Population.Parameters(GROUPS, CAPACITY, WEIGHTS), ITERATION);
-            if (best == null || best.getFitness() < individual.getFitness()) {
-                best = individual;
+        long l;
+
+        try (ExecutorService executor = Executors.newFixedThreadPool(nThreads)) {
+            // 计时
+            l = System.nanoTime();
+            // 从多次种群进化模拟中寻求最优
+            for (int i = 0; i < TRIES; i++) {
+                futures.add(executor.submit(() ->
+                        evolute(dataPoints, new Population.Parameters(GROUPS, CAPACITY, WEIGHTS), ITERATION)));
+            }
+
+            for (Future<Individual> future : futures) {
+                Individual individual;
+                try {
+                    individual = future.get();
+                } catch (InterruptedException | ExecutionException e) {
+                    continue;
+                }
+                finished++;
+                if (best == null || best.getFitness() < individual.getFitness()) {
+                    best = individual;
+                }
             }
         }
 
@@ -94,8 +125,12 @@ public class Main {
         long m = System.nanoTime();
 
         // 程序输出
-        System.out.println("Calculation Finished.");
+        System.out.println("Calculation Finished. " + finished + " Tries Finished.");
         System.out.println("Time used: " + String.format("%.4f", (m - l) / 1.0E9D) + "s");
+        if (best == null) {
+            System.out.println("No solution found. This may not happen!");
+            return;
+        }
         System.out.println("Total Variance: " + best.getVariance());
         System.out.println("Fitness: " + best.getFitness());
         System.out.println();

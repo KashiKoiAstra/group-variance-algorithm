@@ -3,7 +3,7 @@ package io.github.rikkakawaii0612.gva;
 import java.util.*;
 
 /**
- * 种群中的一个个体。一个个体代表一种分组情况，分组情况即个体基因。
+ * 种群中的一个个体（Individual）。一个个体代表一种分组情况，分组情况即个体基因。
  * 
  * <p>每一个个体都有其适应度，由基因决定。适应度的计算综合考虑分组均匀度、性别分配、各科平均分、总分平均分。
  * 适应度即我们的目标函数。见{@link #getFitness()}。
@@ -20,7 +20,7 @@ public class Individual {
      *
      * @see #mutate()
      */
-    private static final Random RANDOM = new Random();
+    private final Random random = new Random();
 
     /**
      * 每个基因片段的变异概率。
@@ -248,8 +248,8 @@ public class Individual {
         }
         this.dirty = true;
         for (int i = 0; i < this.data.length; i++) {
-            if (RANDOM.nextDouble() < MUTATION_CHANCE) {
-                this.grouping[i] = RANDOM.nextInt(this.parameters.groups());
+            if (random.nextDouble() < MUTATION_CHANCE) {
+                this.grouping[i] = random.nextInt(this.parameters.groups());
             }
         }
     }
