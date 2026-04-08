@@ -34,13 +34,14 @@ public class Individual {
      *
      * @see #getFitness()
      */
-    private static final double ARRANGEMENT_PUNISHMENT = 1.0D;
-    private static final double GENDER_PUNISHMENT = 1.0D;
+    private static final double ARRANGEMENT_PUNISHMENT = 2.0D;
+    private static final double GENDER_PUNISHMENT = 2.0D;
 
     /**
      * 数据点集。
      */
     private final DataPoint[] data;
+    private final int[] heads;
 
     /**
      * 所处种群参数与分组情况（即个体基因）。
@@ -63,8 +64,9 @@ public class Individual {
      * @param parameters 种群参数
      * @param grouping 分组情况，即基因
      */
-    public Individual(DataPoint[] data, Population.Parameters parameters, int[] grouping) {
+    public Individual(DataPoint[] data, int[] heads, Population.Parameters parameters, int[] grouping) {
         this.data = data;
+        this.heads = heads;
         this.parameters = parameters;
         this.grouping = grouping;
     }
@@ -150,6 +152,7 @@ public class Individual {
                 d += GENDER_PUNISHMENT;
             }
         }
+
         return this.fitness = 1.0D / (1.0D + d);
     }
 
@@ -248,8 +251,13 @@ public class Individual {
             return;
         }
         this.dirty = true;
-        for (int i = 0; i < this.data.length; i++) {
+        label: for (int i = 0; i < this.data.length; i++) {
             //if (random.nextDouble() < MUTATION_CHANCE) {
+            for (int j : this.heads) {
+                if (i == j) {
+                    continue label;
+                }
+            }
             if (random.nextDouble() < MUTATION_CHANCE) {
                 this.grouping[i] = random.nextInt(this.parameters.groups());
             }
@@ -262,7 +270,7 @@ public class Individual {
      * @return 该个体的一份拷贝
      */
     public Individual copy() {
-        return new Individual(this.data, this.parameters, this.grouping.clone());
+        return new Individual(this.data, this.heads, this.parameters, this.grouping.clone());
     }
 
     @Override

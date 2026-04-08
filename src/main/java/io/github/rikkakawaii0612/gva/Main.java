@@ -227,13 +227,12 @@ public class Main {
             groupList.get(grouping[i]).add(data[i]);
         }
 
-        // 小组排序，人数偏多的小组排在前面，最低学号更低的小组排在前面，小组内部成员按总成绩由高到低排序
+        // 小组排序，人数偏多的小组排在前面，人数一样多的随机排，小组内部成员按总成绩由高到低排序
         groupList.forEach(list ->
                 list.sort(Comparator.comparingDouble((DataPoint point) -> Arrays.stream(point.data()).sum()).reversed()));
         groupList.sort(Comparator
                 .comparingInt((List<DataPoint> list) -> list.size())
-                .reversed()
-                .thenComparingInt(list -> list.getFirst().number()));
+                .reversed());
 
         // 组合各个方面数据的结果文本
         StringBuilder stringBuilder = new StringBuilder();

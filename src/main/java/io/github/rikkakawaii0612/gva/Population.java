@@ -60,6 +60,7 @@ public class Population {
      * 算法输入的数据点集。
      */
     private final DataPoint[] data;
+    private final int[] heads;
 
     /**
      * 创建一个新种群的构造函数。
@@ -71,6 +72,16 @@ public class Population {
         this.individuals = new ArrayList<>();
         this.parameters = parameters;
         this.data = data;
+
+        this.heads = new int[this.parameters.groups];
+        List<DataPoint> sorted = new ArrayList<>(List.of(this.data));
+        sorted.sort(Comparator.comparingDouble((DataPoint point) -> Arrays.stream(point.data()).sum()).reversed()
+                .thenComparingInt(DataPoint::number));
+        for (int i = 0; i < this.parameters.groups; i++) {
+            DataPoint dataPoint = sorted.get(i);
+            int index = Arrays.binarySearch(this.data, dataPoint, Comparator.comparingInt(DataPoint::number));
+            heads[i] = index;
+        }
     }
 
     /**
@@ -81,11 +92,44 @@ public class Population {
     public void initialize() {
         List<Integer> list = new ArrayList<>();
         for (int i = 0; i < this.data.length; i++) {
-            list.add(i % this.parameters.groups);
+            list.add(-1);
+        }
+
+        List<DataPoint> sorted = new ArrayList<>(List.of(this.data));
+        sorted.sort(Comparator.comparingDouble((DataPoint point) -> Arrays.stream(point.data()).sum()).reversed()
+                .thenComparingInt(DataPoint::number));
+
+        // 成绩最好的几个学生的序号列表
+        List<Integer> topStudentsNumbers = new ArrayList<>();
+
+        // 成绩最好的几个学生必定被分到不同的组作为组长
+        for (int i = 0; i < this.parameters.groups; i++) {
+            DataPoint dataPoint = sorted.get(i);
+            int index = Arrays.binarySearch(this.data, dataPoint, Comparator.comparingInt(DataPoint::number));
+            topStudentsNumbers.add(index);
+            list.set(index, i);
+        }
+
+        // 其他学生的分组情况，会多次随机排列
+        List<Integer> notTopStudents = new ArrayList<>();
+
+        for (int i = 0, n = 0; i < this.data.length; i++) {
+            if (!topStudentsNumbers.contains(i)) {
+                notTopStudents.add(n % this.parameters.groups);
+                list.set(i, n % this.parameters.groups);
+                n++;
+            }
         }
         for (int i = 0; i < this.parameters.groups; i++) {
-            Collections.shuffle(list);
-            this.individuals.add(new Individual(this.data, this.parameters, list.stream().mapToInt(Integer::intValue).toArray()));
+            Collections.shuffle(notTopStudents);
+            // 重新随机排列其他学生
+            for (int j = 0, n = 0; j < this.data.length; j++) {
+                if (!topStudentsNumbers.contains(j)) {
+                    list.set(j, notTopStudents.get(n));
+                    n++;
+                }
+            }
+            this.individuals.add(new Individual(this.data, this.heads, this.parameters, list.stream().mapToInt(Integer::intValue).toArray()));
         }
     }
 
@@ -125,13 +169,19 @@ public class Population {
         list.add(best.copy());
 
         // 不断选择父代产生子代，直到填满新种群
+        int i = 0;
         while (list.size() < this.parameters.capacity) {
             // 选择父代，通过基因重组产生子代
             Individual x = this.chooseIndividual();
             Individual y = this.chooseIndividual();
             Individual individual = this.mate(x, y);
             if (this.individuals.contains(individual)) {
-                continue;
+                i++;
+                if (i < 100) {
+                    continue;
+                } else {
+                    i = 0;
+                }
             }
 
             // 子代进行基因突变
@@ -163,7 +213,7 @@ public class Population {
 //        boolean bl = this.random.nextBoolean();
 //        System.arraycopy(bl ? xGrouping : yGrouping, 0, grouping, 0, i);
 //        System.arraycopy(bl ? yGrouping : xGrouping, i, grouping, i, this.data.length - i);
-        return new Individual(this.data, this.parameters, grouping);
+        return new Individual(this.data, this.heads, this.parameters, grouping);
     }
 
     /**
