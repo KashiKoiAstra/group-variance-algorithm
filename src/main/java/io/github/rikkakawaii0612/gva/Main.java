@@ -106,6 +106,7 @@ public class Main {
             IOUtil.readExcel(Paths.get(jarDirectory, "data.xlsx"),
                     row -> dataPoints[row.getRowNum()] = new DataPoint(
                             (int) row.getCell(0).getNumericCellValue(),
+                            row.getCell(1).getStringCellValue(),
                             new double[]{
                                     row.getCell(3).getNumericCellValue(),
                                     row.getCell(4).getNumericCellValue(),
@@ -114,7 +115,7 @@ public class Main {
                                     row.getCell(7).getNumericCellValue(),
                                     row.getCell(8).getNumericCellValue()
                             },
-                            "男".equals(row.getCell(2).getStringCellValue()) ? DataPoint.Gender.MALE : DataPoint.Gender.FEMALE),
+                            "女".equals(row.getCell(2).getStringCellValue()) ? DataPoint.Gender.FEMALE : DataPoint.Gender.MALE),
                     0, dataCount - 1);
         } catch (IOException e) {
             System.err.println("Excel File Import Failed. Message: " + e.getLocalizedMessage());
@@ -226,8 +227,9 @@ public class Main {
             groupList.get(grouping[i]).add(data[i]);
         }
 
-        // 小组排序，人数偏多的小组排在前面，最低学号更低的小组排在前面，小组内部按学号排序
-        groupList.forEach(list -> list.sort(Comparator.comparingInt(DataPoint::number)));
+        // 小组排序，人数偏多的小组排在前面，最低学号更低的小组排在前面，小组内部成员按总成绩由高到低排序
+        groupList.forEach(list ->
+                list.sort(Comparator.comparingDouble((DataPoint point) -> Arrays.stream(point.data()).sum()).reversed()));
         groupList.sort(Comparator
                 .comparingInt((List<DataPoint> list) -> list.size())
                 .reversed()
@@ -239,6 +241,10 @@ public class Main {
         // 学号分组，即最终的学生分组结果
         stringBuilder.append("----------------------------------------Number Groupings----------------------------------------\n")
                 .append(getSingleDataList(groupList, DataPoint::number, Integer.class));
+
+        // 名称分组，直观结果
+        stringBuilder.append("-----------------------------------------Name Groupings-----------------------------------------\n")
+                .append(getSingleDataList(groupList, DataPoint::name, String.class));
 
         // 学生的性别分组情况，以观察男女分配
         stringBuilder.append("----------------------------------------Gender Groupings----------------------------------------\n")
