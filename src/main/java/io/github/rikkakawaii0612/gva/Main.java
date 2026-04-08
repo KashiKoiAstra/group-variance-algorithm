@@ -100,6 +100,8 @@ public class Main {
         Individual best = null;
         long l;
 
+        System.out.println("Start Calculating...");
+
         try (ExecutorService executor = Executors.newFixedThreadPool(nThreads)) {
             // 计时
             l = System.nanoTime();
