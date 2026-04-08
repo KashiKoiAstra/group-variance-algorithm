@@ -47,7 +47,7 @@ public class Population {
     /**
      * 种群所含的所有个体。
      */
-    private final List<Individual> individuals;
+    public final List<Individual> individuals;
 
     /**
      * 种群参数。
@@ -98,7 +98,8 @@ public class Population {
     private Individual chooseIndividual() {
         Individual chosen = null;
         for (int i = 0; i < CHOOSING_COUNT; i++) {
-            Individual individual = this.individuals.get(random.nextInt(this.individuals.size()));
+
+            Individual individual = this.individuals.get(this.random.nextInt(this.individuals.size()));
             if (chosen == null || chosen.getFitness() < individual.getFitness()) {
                 chosen = individual;
             }
@@ -124,11 +125,14 @@ public class Population {
         list.add(best.copy());
 
         // 不断选择父代产生子代，直到填满新种群
-        while (list.size() < this.parameters.groups) {
+        while (list.size() < this.parameters.capacity) {
             // 选择父代，通过基因重组产生子代
             Individual x = this.chooseIndividual();
             Individual y = this.chooseIndividual();
             Individual individual = this.mate(x, y);
+            if (this.individuals.contains(individual)) {
+                continue;
+            }
 
             // 子代进行基因突变
             individual.mutate();
@@ -155,6 +159,10 @@ public class Population {
         for (int i = 0; i < this.data.length; i++) {
             grouping[i] = random.nextInt(2) == 0 ? xGrouping[i] : yGrouping[i];
         }
+//        int i = this.random.nextInt(this.data.length);
+//        boolean bl = this.random.nextBoolean();
+//        System.arraycopy(bl ? xGrouping : yGrouping, 0, grouping, 0, i);
+//        System.arraycopy(bl ? yGrouping : xGrouping, i, grouping, i, this.data.length - i);
         return new Individual(this.data, this.parameters, grouping);
     }
 

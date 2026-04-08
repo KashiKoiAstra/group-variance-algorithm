@@ -1,6 +1,8 @@
 package io.github.rikkakawaii0612.gva;
 
 import java.io.IOException;
+import java.net.URISyntaxException;
+import java.nio.file.Paths;
 import java.util.*;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -31,9 +33,9 @@ import java.util.function.Function;
 public class Main {
 
     /**
-     * 表格文件路径、数据点个数（学生人数）和小组个数。这是算法的数据来源。
+     * 数据点个数（学生人数）和小组个数。这是算法的数据来源。
+     * 表格数据位于程序所在目录的data.xlsx文件中。
      */
-    private static final String EXCEL_PATH = "C:\\Users\\Administrator\\Documents\\data.xlsx";
     private static final int DATA_COUNT = 58;
     private static final int GROUPS = 9;
 
@@ -48,14 +50,14 @@ public class Main {
      * <p>这些参数应当合理选择，以在算法耗时与解的最优度之间寻求平衡。
      *
      * @see Individual#MUTATION_CHANCE 个体基因变异概率
-     * @see Individual#AVERAGE_PUNISHMENT 分组不均惩罚系数
+     * @see Individual#ARRANGEMENT_PUNISHMENT 分组不均惩罚系数
      * @see Individual#GENDER_PUNISHMENT 性别分配惩罚系数
      * @see Population#CHOOSING_COUNT 锦标赛选择人数
      */
-    private static final int CAPACITY = 200;
+    private static final int CAPACITY = 10;
     private static final double[] WEIGHTS = {0.1D, 1.0D, 1.0D, 1.0D, 1.0D, 1.0D, 1.0D};
-    private static final int ITERATION = 10000;
-    private static final int TRIES = 1000;
+    private static final int ITERATION = 100000;
+    private static final int TRIES = 5;
 
     /**
      * 程序主方法。
@@ -71,7 +73,7 @@ public class Main {
         // 表格第一列为学生编号，第二列为性别，往后若干列为单科成绩，这里包含六科
         DataPoint[] dataPoints = new DataPoint[DATA_COUNT];
         try {
-            ExcelUtil.readExcel(EXCEL_PATH,
+            IOUtil.readExcel(Paths.get(IOUtil.getJarDirectory(), "data.xlsx"),
                     row -> dataPoints[row.getRowNum()] = new DataPoint(
                             (int) row.getCell(0).getNumericCellValue(),
                             new double[]{
@@ -84,7 +86,7 @@ public class Main {
                             },
                             "男".equals(row.getCell(2).getStringCellValue()) ? DataPoint.Gender.MALE : DataPoint.Gender.FEMALE),
                     0, DATA_COUNT - 1);
-        } catch (IOException e) {
+        } catch (IOException | URISyntaxException e) {
             System.err.println("Excel File Import Failed. Message: " + e.getLocalizedMessage());
             System.err.println("Stopped running Algorithm due to missing .xlsx file.");
             return;
@@ -155,6 +157,12 @@ public class Main {
         for (int i = 0; i < iteration; i++) {
             population.iterate();
         }
+
+//        List<Individual> list = new ArrayList<>(population.individuals);
+//        list.sort(Comparator.comparingDouble(Individual::getFitness).reversed());
+//        for (Individual individual : list) {
+//            System.out.println(individual);
+//        }
 
         return population.getBest();
     }

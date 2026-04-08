@@ -27,14 +27,14 @@ public class Individual {
      *
      * @see #mutate()
      */
-    private static final double MUTATION_CHANCE = 0.02D;
+    private static final double MUTATION_CHANCE = 0.0175D;
 
     /**
-     * 分组不均惩罚和性别分配惩罚的力度。
+     * 分组惩罚和性别分配惩罚的力度。
      *
      * @see #getFitness()
      */
-    private static final double AVERAGE_PUNISHMENT = 1.0D;
+    private static final double ARRANGEMENT_PUNISHMENT = 1.0D;
     private static final double GENDER_PUNISHMENT = 1.0D;
 
     /**
@@ -87,7 +87,7 @@ public class Individual {
      *     + w<sub>total</sub>s<sub>total</sub><sup>2</sup>
      *     + Σ<sub>1≤i≤m</sub> w<sub>i</sub>s<sub>i</sub><sup>2</sup>)</b></center>
      *
-     * 其中m表示数据项数，P<sub>A</sub>表示分组不均惩罚，P<sub>G</sub>表示性别分配惩罚，
+     * 其中m表示数据项数，P<sub>A</sub>表示分组惩罚，P<sub>G</sub>表示性别分配惩罚，
      * s<sub>i</sub><sup>2</sup>表示第i项数据计算得到的方差，
      * s<sub>total</sub><sup>2</sup>表示数据总和计算得到的方差，
      * w<sub>i</sub>表示第i项数据的权重，
@@ -96,7 +96,7 @@ public class Individual {
      * <p>惩罚P<sub>A</sub>, P<sub>G</sub>的具体计算规则为：
      * <ul>
      *     <li>每有一个组不为均匀人数（[n / k] 或 1 + [n / k]，其中[x]表示向下取整，n为人数，k为组数）
-     *     都会使P<sub>A</sub>增加{@value AVERAGE_PUNISHMENT}；</li>
+     *     都会使P<sub>A</sub>增加{@value ARRANGEMENT_PUNISHMENT}；</li>
      *     <li>每有一个组不满足性别分配规则都会使P<sub>G</sub>增加{@value GENDER_PUNISHMENT}。</li>
      * </ul>
      *
@@ -137,15 +137,16 @@ public class Individual {
             map.put(gender, 1 + map.get(gender));
         }
 
-        // 分组均匀惩罚与性别分配惩罚
+        // 分组惩罚与性别分配惩罚
         final int idealGroupSize = this.data.length / groups;
         for (int i = 0; i < groups; i++) {
-            if (sizes[i] < idealGroupSize || sizes[i] > 1 + idealGroupSize) {
-                d += AVERAGE_PUNISHMENT;
+            final int size = sizes[i];
+            if (size != 2 * idealGroupSize / 2 && size != 2 + (2 * idealGroupSize / 2)) {
+                d += ARRANGEMENT_PUNISHMENT;
             }
             Map<DataPoint.Gender, Integer> map = genderMaps.get(i);
             int m = map.get(DataPoint.Gender.MALE), n = map.get(DataPoint.Gender.FEMALE);
-            if (m <= 1 || n <= 1 || (sizes[i] % 2 == 0 && m % 2 != 0)) {
+            if (m <= 1 || n <= 1 || (size % 2 == 0 && m % 2 != 0)) {
                 d += GENDER_PUNISHMENT;
             }
         }
@@ -248,6 +249,7 @@ public class Individual {
         }
         this.dirty = true;
         for (int i = 0; i < this.data.length; i++) {
+            //if (random.nextDouble() < MUTATION_CHANCE) {
             if (random.nextDouble() < MUTATION_CHANCE) {
                 this.grouping[i] = random.nextInt(this.parameters.groups());
             }
@@ -261,5 +263,27 @@ public class Individual {
      */
     public Individual copy() {
         return new Individual(this.data, this.parameters, this.grouping.clone());
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o == null || getClass() != o.getClass()) return false;
+        Individual that = (Individual) o;
+        return Objects.deepEquals(grouping, that.grouping);
+    }
+
+    @Override
+    public int hashCode() {
+        return Arrays.hashCode(grouping);
+    }
+
+    @Override
+    public String toString() {
+        StringBuilder stringBuilder = new StringBuilder();
+        stringBuilder.append("Individual(").append(this.getFitness()).append(", [");
+        for (int i : this.grouping) {
+            stringBuilder.append(i);
+        }
+        return stringBuilder.append("]").toString();
     }
 }
