@@ -2,6 +2,7 @@ package io.github.rikkakawaii0612.gva;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.*;
 import java.util.concurrent.ExecutionException;
@@ -33,14 +34,8 @@ import java.util.function.Function;
 public class Main {
 
     /**
-     * 数据点个数（学生人数）和小组个数。这是算法的数据来源。
      * 表格数据位于程序所在目录的data.xlsx文件中。
-     */
-    private static final int DATA_COUNT = 58;
-    private static final int GROUPS = 9;
-
-    /**
-     * 算法参数。
+     * 其它有关参数位于程序所在目录的config.ini文件中。
      *
      * <p>种群容量（Capacity）表示每一代种群的个体数量，
      * 权重（Weights）决定每个科目影响分组的程度（第一项为总分影响度，后面为单科），
@@ -54,10 +49,8 @@ public class Main {
      * @see Individual#GENDER_PUNISHMENT 性别分配惩罚系数
      * @see Population#CHOOSING_COUNT 锦标赛选择人数
      */
-    private static final int CAPACITY = 10;
+
     private static final double[] WEIGHTS = {0.1D, 1.0D, 1.0D, 1.0D, 1.0D, 1.0D, 1.0D};
-    private static final int ITERATION = 100000;
-    private static final int TRIES = 5;
 
     /**
      * 程序主方法。
@@ -65,15 +58,52 @@ public class Main {
     static void main() {
         // 程序输出
         System.out.println("Grouping Algorithm by RikkaKawaii0612.");
-        System.out.println("Data Count: " + DATA_COUNT + "; Group Count: " + GROUPS);
-        System.out.println("Capacity: " + CAPACITY + "; Iteration: " + ITERATION + "; Tries: " + TRIES);
+
+        String jarDirectory;
+
+        try {
+            jarDirectory = IOUtil.getJarDirectory();
+        } catch (URISyntaxException e) {
+            System.err.println("Failed to get Jar Directory: " + e.getLocalizedMessage());
+            System.err.println("Stopped running Algorithm due to missing jar directory. (This shouldn't happen!)");
+            return;
+        }
+
+        int dataCount, groups, capacity, iteration, tries;
+
+        try {
+            String config = new String(Files.readAllBytes(Paths.get(jarDirectory, "config.ini")));
+            String[] arr = config.split(", *");
+            if (arr.length != 5) {
+                throw new IllegalArgumentException();
+            }
+
+            dataCount = Integer.parseInt(arr[0]);
+            groups = Integer.parseInt(arr[1]);
+            capacity = Integer.parseInt(arr[2]);
+            iteration = Integer.parseInt(arr[3]);
+            tries = Integer.parseInt(arr[4]);
+
+        } catch (Exception _) {
+            System.out.println("[!] No valid config found. Using default config.");
+            dataCount = 58;
+            groups = 9;
+            capacity = 10;
+            iteration = 100000;
+            tries = 5;
+        }
+
+        System.out.println("Data Count: " + dataCount + "; Group Count: " + groups);
+        System.out.println("Capacity: " + capacity + "; Iteration: " + iteration + "; Tries: " + tries);
         System.out.println();
+
 
         // 数据点的导入，使用数组存储
         // 表格第一列为学生编号，第二列为性别，往后若干列为单科成绩，这里包含六科
-        DataPoint[] dataPoints = new DataPoint[DATA_COUNT];
+        DataPoint[] dataPoints = new DataPoint[dataCount];
+
         try {
-            IOUtil.readExcel(Paths.get(IOUtil.getJarDirectory(), "data.xlsx"),
+            IOUtil.readExcel(Paths.get(jarDirectory, "data.xlsx"),
                     row -> dataPoints[row.getRowNum()] = new DataPoint(
                             (int) row.getCell(0).getNumericCellValue(),
                             new double[]{
@@ -85,8 +115,8 @@ public class Main {
                                     row.getCell(8).getNumericCellValue()
                             },
                             "男".equals(row.getCell(2).getStringCellValue()) ? DataPoint.Gender.MALE : DataPoint.Gender.FEMALE),
-                    0, DATA_COUNT - 1);
-        } catch (IOException | URISyntaxException e) {
+                    0, dataCount - 1);
+        } catch (IOException e) {
             System.err.println("Excel File Import Failed. Message: " + e.getLocalizedMessage());
             System.err.println("Stopped running Algorithm due to missing .xlsx file.");
             return;
@@ -102,13 +132,16 @@ public class Main {
 
         System.out.println("Start Calculating...");
 
+        int finalGroups = groups;
+        int finalCapacity = capacity;
+        int finalIteration = iteration;
         try (ExecutorService executor = Executors.newFixedThreadPool(nThreads)) {
             // 计时
             l = System.nanoTime();
             // 从多次种群进化模拟中寻求最优
-            for (int i = 0; i < TRIES; i++) {
+            for (int i = 0; i < tries; i++) {
                 futures.add(executor.submit(() ->
-                        evolute(dataPoints, new Population.Parameters(GROUPS, CAPACITY, WEIGHTS), ITERATION)));
+                        evolute(dataPoints, new Population.Parameters(finalGroups, finalCapacity, WEIGHTS), finalIteration)));
             }
 
             for (Future<Individual> future : futures) {
@@ -138,7 +171,7 @@ public class Main {
         System.out.println("Total Variance: " + best.getVariance());
         System.out.println("Fitness: " + best.getFitness());
         System.out.println();
-        System.out.println(formatResult(dataPoints, GROUPS, best.getGrouping()));
+        System.out.println(formatResult(dataPoints, groups, best.getGrouping()));
     }
 
     /**
