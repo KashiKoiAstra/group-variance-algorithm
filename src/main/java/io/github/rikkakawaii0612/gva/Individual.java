@@ -133,6 +133,7 @@ public class Individual {
             map.put(DataPoint.Gender.FEMALE, 0);
             genderMaps.add(map);
         }
+
         for (int i = 0; i < this.data.length; i++) {
             Map<DataPoint.Gender, Integer> map = genderMaps.get(this.grouping[i]);
             DataPoint.Gender gender = this.data[i].gender();
@@ -141,11 +142,21 @@ public class Individual {
 
         // 分组惩罚与性别分配惩罚
         final int idealGroupSize = this.data.length / groups;
+        boolean bl = data.length % 2 == 0;
+
         for (int i = 0; i < groups; i++) {
             final int size = sizes[i];
-            if (size != 2 * idealGroupSize / 2 && size != 2 + (2 * idealGroupSize / 2)) {
+            if (size % 2 == 0 && size != 2 * idealGroupSize / 2 && size != 2 + (2 * idealGroupSize / 2)) {
                 d += ARRANGEMENT_PUNISHMENT;
             }
+            // 奇数个学生允许有一个奇数人数的组，其人数也有限定
+            if (size % 2 == 1) {
+                if (bl || size != 1 + (2 * idealGroupSize / 2)) {
+                    d += ARRANGEMENT_PUNISHMENT;
+                }
+                bl = true;
+            }
+
             Map<DataPoint.Gender, Integer> map = genderMaps.get(i);
             int m = map.get(DataPoint.Gender.MALE), n = map.get(DataPoint.Gender.FEMALE);
             if (m <= 1 || n <= 1 || (size % 2 == 0 && m % 2 != 0)) {

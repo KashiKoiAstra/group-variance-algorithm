@@ -1,7 +1,7 @@
 package io.github.rikkakawaii0612.gva;
 
 /**
- * 数据点，描述了一位学生的编号、性别和各科成绩数据。
+ * 数据点，描述了一位学生的编号、名字、性别和各科成绩数据。
  *
  * @param number          编号
  * @param name            名字

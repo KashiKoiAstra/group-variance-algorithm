@@ -20,7 +20,17 @@ import java.util.function.Function;
  *
  * <p>我们从Excel表格中导入数据，并形成数据点（Data Point）。
  * 一个数据点由一个对应编号、学生性别和各科成绩组成。
- * 我们的分组综合考虑各科成绩与性别分配，并尝试使最终分配结果尽可能均匀、合理。
+ * 表格数据位于程序所在目录的data.xlsx文件中，
+ * 而其它有关参数位于程序所在目录的config.ini文件中。
+ *
+ * <p>我们的分组综合考虑各科成绩与性别分配，并尝试使最终分配结果尽可能均匀、合理。
+ * 为此，以下算法参数应当合理选择，以在算法耗时与解的最优度之间寻求平衡：
+ * <ul>
+ *     <li>种群容量（Capacity）表示每一代种群的个体数量；</li>
+ *     <li>权重（Weights）决定每个科目影响分组的程度（第一项为总分，后面为单科）；</li>
+ *     <li>迭代次数（Iteration）表示种群迭代的代数；</li>
+ *     <li>尝试次数（Tries）表示种群进化的模拟次数。</li>
+ * </ul>
  *
  * <p>通常运行该算法时会模拟多次独立的种群进化。我们使用了多线程并行计算，
  * 将任务分摊到各个CPU核心上，充分利用CPU，以此提高计算速度。
@@ -32,25 +42,6 @@ import java.util.function.Function;
  * @author RikkaKawaii0612
  */
 public class Main {
-
-    /**
-     * 表格数据位于程序所在目录的data.xlsx文件中。
-     * 其它有关参数位于程序所在目录的config.ini文件中。
-     *
-     * <p>种群容量（Capacity）表示每一代种群的个体数量，
-     * 权重（Weights）决定每个科目影响分组的程度（第一项为总分影响度，后面为单科），
-     * 迭代次数（Iteration）表示种群迭代的代数，
-     * 尝试次数（Tries）表示种群进化的模拟次数。
-     *
-     * <p>这些参数应当合理选择，以在算法耗时与解的最优度之间寻求平衡。
-     *
-     * @see Individual#MUTATION_CHANCE 个体基因变异概率
-     * @see Individual#ARRANGEMENT_PUNISHMENT 分组不均惩罚系数
-     * @see Individual#GENDER_PUNISHMENT 性别分配惩罚系数
-     * @see Population#CHOOSING_COUNT 锦标赛选择人数
-     */
-
-    private static final double[] WEIGHTS = {0.1D, 1.0D, 1.0D, 1.0D, 1.0D, 1.0D, 1.0D};
 
     /**
      * 程序主方法。
@@ -70,31 +61,52 @@ public class Main {
         }
 
         int dataCount, groups, capacity, iteration, tries;
+        double[] weights;
 
         try {
             String config = new String(Files.readAllBytes(Paths.get(jarDirectory, "config.ini")));
-            String[] arr = config.split(", *");
-            if (arr.length != 5) {
+            String[] lines = config.split("\n");
+            if (lines.length != 2) {
                 throw new IllegalArgumentException();
             }
 
-            dataCount = Integer.parseInt(arr[0]);
-            groups = Integer.parseInt(arr[1]);
-            capacity = Integer.parseInt(arr[2]);
-            iteration = Integer.parseInt(arr[3]);
-            tries = Integer.parseInt(arr[4]);
+            String[] param = lines[0].split(", *");
+            if (param.length != 5) {
+                throw new IllegalArgumentException();
+            }
 
+            dataCount = Integer.parseInt(param[0].trim());
+            groups = Integer.parseInt(param[1].trim());
+            capacity = Integer.parseInt(param[2].trim());
+            iteration = Integer.parseInt(param[3].trim());
+            tries = Integer.parseInt(param[4].trim());
+
+            if (dataCount <= 1 || groups <= 1 || capacity <= 2 || iteration <= 0 || tries <= 0) {
+                throw new IllegalArgumentException();
+            }
+
+            String[] weightArr = lines[1].split(", *");
+            if (weightArr.length != 7) {
+                throw new IllegalArgumentException();
+            }
+
+            weights = new double[7];
+            for (int i = 0; i < 7; i++) {
+                weights[i] = Double.parseDouble(weightArr[i].trim());
+            }
         } catch (Exception _) {
-            System.out.println("[!] No valid config found. Using default config.");
+            System.out.println("[!] Warning: No valid config found. Using default config.");
             dataCount = 58;
             groups = 9;
             capacity = 10;
             iteration = 100000;
             tries = 5;
+            weights = new double[]{0.1D, 1.0D, 1.0D, 1.0D, 1.0D, 1.0D, 1.0D};
         }
 
         System.out.println("Data Count: " + dataCount + "; Group Count: " + groups);
         System.out.println("Capacity: " + capacity + "; Iteration: " + iteration + "; Tries: " + tries);
+        System.out.println("Weights: " + Arrays.toString(weights));
         System.out.println();
 
 
@@ -136,13 +148,14 @@ public class Main {
         int finalGroups = groups;
         int finalCapacity = capacity;
         int finalIteration = iteration;
+        double[] finalWeights = weights;
         try (ExecutorService executor = Executors.newFixedThreadPool(nThreads)) {
             // 计时
             l = System.nanoTime();
             // 从多次种群进化模拟中寻求最优
             for (int i = 0; i < tries; i++) {
                 futures.add(executor.submit(() ->
-                        evolute(dataPoints, new Population.Parameters(finalGroups, finalCapacity, WEIGHTS), finalIteration)));
+                        evolute(dataPoints, new Population.Parameters(finalGroups, finalCapacity, finalWeights), finalIteration)));
             }
 
             for (Future<Individual> future : futures) {
@@ -194,12 +207,6 @@ public class Main {
             population.iterate();
         }
 
-//        List<Individual> list = new ArrayList<>(population.individuals);
-//        list.sort(Comparator.comparingDouble(Individual::getFitness).reversed());
-//        for (Individual individual : list) {
-//            System.out.println(individual);
-//        }
-
         return population.getBest();
     }
 
@@ -236,6 +243,63 @@ public class Main {
 
         // 组合各个方面数据的结果文本
         StringBuilder stringBuilder = new StringBuilder();
+
+        // 以下为计算可能存在的分组不均/性别分配不合理问题，并发出警告
+        // 计算每组人数
+        final int[] sizes = new int[groups];
+        for (int i = 0; i < data.length; i++) {
+            sizes[grouping[i]]++;
+        }
+
+        // 性别分配分析，统计各组的两种性别人数
+        final List<Map<DataPoint.Gender, Integer>> genderMaps = new ArrayList<>();
+        for (int i = 0; i < groups; i++) {
+            Map<DataPoint.Gender, Integer> map = new EnumMap<>(DataPoint.Gender.class);
+            map.put(DataPoint.Gender.MALE, 0);
+            map.put(DataPoint.Gender.FEMALE, 0);
+            genderMaps.add(map);
+        }
+        for (int i = 0; i < data.length; i++) {
+            Map<DataPoint.Gender, Integer> map = genderMaps.get(grouping[i]);
+            DataPoint.Gender gender = data[i].gender();
+            map.put(gender, 1 + map.get(gender));
+        }
+
+        // 分组不均与性别分配不合理的判断
+        final int idealGroupSize = data.length / groups;
+        boolean arrangementWarning = false, genderWarning = false;
+        boolean bl = data.length % 2 == 0;
+
+        for (int i = 0; i < groups; i++) {
+            final int size = sizes[i];
+            if (size % 2 == 0 && size != 2 * idealGroupSize / 2 && size != 2 + (2 * idealGroupSize / 2)) {
+                arrangementWarning = true;
+            }
+            if (size % 2 == 1) {
+                if (bl || size != 1 + (2 * idealGroupSize / 2)) {
+                    arrangementWarning = true;
+                }
+                bl = true;
+            }
+
+            Map<DataPoint.Gender, Integer> map = genderMaps.get(i);
+            int m = map.get(DataPoint.Gender.MALE), n = map.get(DataPoint.Gender.FEMALE);
+            if (m <= 1 || n <= 1 || (size % 2 == 0 && m % 2 != 0)) {
+                genderWarning = true;
+            }
+        }
+
+        if (arrangementWarning) {
+            stringBuilder.append("[!] Warning: Group division is not average!\n");
+        }
+
+        if (genderWarning) {
+            stringBuilder.append("[!] Warning: Gender distribution is not reasonable!\n");
+        }
+
+        if (arrangementWarning || genderWarning) {
+            stringBuilder.append("[!] You may retry to find a more reasonable result.\n\n");
+        }
 
         // 学号分组，即最终的学生分组结果
         stringBuilder.append("----------------------------------------Number Groupings----------------------------------------\n")
