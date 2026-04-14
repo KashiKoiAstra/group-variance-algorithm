@@ -1,5 +1,8 @@
 package io.github.rikkakawaii0612.gva;
 
+import java.util.Locale;
+import java.util.Optional;
+
 /**
  * 数据点，描述了一位学生的编号、名字、性别和各科成绩数据。
  *
@@ -25,6 +28,14 @@ public record DataPoint(int number, String name, double[] data, Gender gender) {
             public String toString() {
                 return "Female";
             }
+        };
+
+        public static Optional<Gender> of(String name) {
+            return switch (name.toLowerCase(Locale.ROOT)) {
+                case "m", "male", "男" -> Optional.of(MALE);
+                case "w", "female", "女" -> Optional.of(FEMALE);
+                default -> Optional.empty();
+            };
         }
     }
 }

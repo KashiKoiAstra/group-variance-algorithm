@@ -63,6 +63,7 @@ public class Main {
         int dataCount, groups, capacity, iteration, tries;
         double[] weights;
 
+        // 读取参数配置
         try {
             String config = new String(Files.readAllBytes(Paths.get(jarDirectory, "config.ini")));
             String[] lines = config.split("\n");
@@ -95,6 +96,7 @@ public class Main {
                 weights[i] = Double.parseDouble(weightArr[i].trim());
             }
         } catch (Exception _) {
+            // 配置无效，则使用默认配置
             System.out.println("[!] Warning: No valid config found. Using default config.");
             dataCount = 58;
             groups = 9;
@@ -111,7 +113,7 @@ public class Main {
 
 
         // 数据点的导入，使用数组存储
-        // 表格第一列为学生编号，第二列为性别，往后若干列为单科成绩，这里包含六科
+        // 表格第一列为学生编号，第二列为姓名，第三列为性别，往后若干列为单科成绩，这里包含六科
         DataPoint[] dataPoints = new DataPoint[dataCount];
 
         try {
@@ -127,11 +129,16 @@ public class Main {
                                     row.getCell(7).getNumericCellValue(),
                                     row.getCell(8).getNumericCellValue()
                             },
-                            "女".equals(row.getCell(2).getStringCellValue()) ? DataPoint.Gender.FEMALE : DataPoint.Gender.MALE),
+                            DataPoint.Gender.of(row.getCell(2).getStringCellValue())
+                                    .orElseThrow(() -> new IllegalArgumentException("Found invalid value of gender"))),
                     0, dataCount - 1);
         } catch (IOException e) {
             System.err.println("Excel File Import Failed. Message: " + e.getLocalizedMessage());
             System.err.println("Stopped running Algorithm due to missing .xlsx file.");
+            return;
+        } catch (Exception e) {
+            System.err.println("Excel File Import Failed. Message: " + e.getLocalizedMessage());
+            System.err.println("Stopped running Algorithm due to unexpected error.");
             return;
         }
 
