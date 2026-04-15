@@ -279,11 +279,11 @@ public class Main {
 
         for (int i = 0; i < groups; i++) {
             final int size = sizes[i];
-            if (size % 2 == 0 && size != 2 * idealGroupSize / 2 && size != 2 + (2 * idealGroupSize / 2)) {
+            if (size % 2 == 0 && size != 2 * (idealGroupSize / 2) && size != 2 + 2 * (idealGroupSize / 2)) {
                 arrangementWarning = true;
             }
             if (size % 2 == 1) {
-                if (bl || size != 1 + (2 * idealGroupSize / 2)) {
+                if (bl || size != 1 + 2 * (idealGroupSize / 2)) {
                     arrangementWarning = true;
                 }
                 bl = true;

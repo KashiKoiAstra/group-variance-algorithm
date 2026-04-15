@@ -97,8 +97,10 @@ public class Individual {
      *
      * <p>惩罚P<sub>A</sub>, P<sub>G</sub>的具体计算规则为：
      * <ul>
-     *     <li>每有一个组不为均匀人数（[n / k] 或 1 + [n / k]，其中[x]表示向下取整，n为人数，k为组数）
-     *     都会使P<sub>A</sub>增加{@value ARRANGEMENT_PUNISHMENT}；</li>
+     *     <li>对于偶数个组，每有一个组不为均匀人数（2 * [n / 2k] 或 2 + 2 * [n / 2k]，其中[x]
+     *     表示向下取整，n为人数，k为组数）都会使P<sub>A</sub>增加{@value ARRANGEMENT_PUNISHMENT}；
+     *     而对于奇数个组，至多允许一个组的人数可为 1 + 2 * [n / 2k]，其他与偶数情况一致，
+     *     每一个不满足条件的组也都会使P<sub>A</sub>增加{@value ARRANGEMENT_PUNISHMENT}。</li>
      *     <li>每有一个组不满足性别分配规则都会使P<sub>G</sub>增加{@value GENDER_PUNISHMENT}。</li>
      * </ul>
      *
@@ -146,12 +148,12 @@ public class Individual {
 
         for (int i = 0; i < groups; i++) {
             final int size = sizes[i];
-            if (size % 2 == 0 && size != 2 * idealGroupSize / 2 && size != 2 + (2 * idealGroupSize / 2)) {
+            if (size % 2 == 0 && size != 2 * (idealGroupSize / 2) && size != 2 + 2 * (idealGroupSize / 2)) {
                 d += ARRANGEMENT_PUNISHMENT;
             }
             // 奇数个学生允许有一个奇数人数的组，其人数也有限定
             if (size % 2 == 1) {
-                if (bl || size != 1 + (2 * idealGroupSize / 2)) {
+                if (bl || size != 1 + 2 * (idealGroupSize / 2)) {
                     d += ARRANGEMENT_PUNISHMENT;
                 }
                 bl = true;
@@ -263,7 +265,6 @@ public class Individual {
         }
         this.dirty = true;
         label: for (int i = 0; i < this.data.length; i++) {
-            //if (random.nextDouble() < MUTATION_CHANCE) {
             for (int j : this.heads) {
                 if (i == j) {
                     continue label;
